@@ -1,80 +1,104 @@
 import cv2
-import mediapipe as mp
 import numpy as np
+import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
 from tensorflow.keras.models import load_model
 import joblib
 from collections import deque
+import time
 
-# Configuración
-FRAMES_POR_SECUENCIA = 20
-secuencia = deque(maxlen=FRAMES_POR_SECUENCIA)
-texto = ""
-palabra_actual = ""
+# --- CONFIGURACIÓN DE MEDIAPIPE TASKS ---
+base_options = python.BaseOptions(model_asset_path='hand_landmarker.task')
+options = vision.HandLandmarkerOptions(
+    base_options=base_options,
+    running_mode=vision.RunningMode.VIDEO,
+    num_hands=1,
+    min_hand_detection_confidence=0.5
+)
+detector = vision.HandLandmarker.create_from_options(options)
 
-# Cargar modelo y codificador
+# --- CARGAR MODELO Y CODIFICADOR ---
 model = load_model("modelo_lstm.h5")
 encoder = joblib.load("etiquetas_encoder_unificado.pkl")
 etiquetas_letras = set("abcdefghijklmnopqrstuvwxyz")
 
-# Inicializar MediaPipe
-mp_hands = mp.solutions.hands
-hands = mp_hands.Hands(static_image_mode=False, max_num_hands=1)
-mp_draw = mp.solutions.drawing_utils
-
-# Captura de video
-cap = cv2.VideoCapture(0)
-print("Traductor en vivo iniciado. Presiona ESC para salir.")
-
+# --- VARIABLES DE ESTADO ---
+FRAMES_POR_SECUENCIA = 20
+secuencia = deque(maxlen=FRAMES_POR_SECUENCIA)
+texto = ""
+palabra_actual = ""
 prediccion_actual = ""
 
-while True:
-    ret, frame = cap.read()
-    if not ret:
-        break
+cap = cv2.VideoCapture(0)
+print("Traductor unificado iniciado. Presiona ESC para salir.")
 
+while cap.isOpened():
+    ret, frame = cap.read()
+    if not ret: break
+
+    # 1. Preparar imagen para MediaPipe
     img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    result = hands.process(img_rgb)
+    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
+    
+    # 2. Detección (Requiere timestamp en modo VIDEO)
+    timestamp_ms = int(time.time() * 1000)
+    result = detector.detect_for_video(mp_image, timestamp_ms)
 
     frame_landmarks = []
 
-    if result.multi_hand_landmarks:
-        mano = result.multi_hand_landmarks[0]  # solo una mano
-        for lm in mano.landmark:
+    # 3. Extraer puntos (63 dimensiones)
+    if result.hand_landmarks:
+        mano = result.hand_landmarks[0]
+        for lm in mano:
             frame_landmarks.extend([lm.x, lm.y, lm.z])
-        mp_draw.draw_landmarks(frame, mano, mp_hands.HAND_CONNECTIONS)
+        
+        # (Opcional) Aquí podrías dibujar los puntos manualmente si lo deseas
     else:
-        frame_landmarks = [0] * 63  # sin mano
+        frame_landmarks = [0] * 63
 
-    # Solo agregar si es del tamaño correcto
-    if len(frame_landmarks) == 63:
-        secuencia.append(frame_landmarks)
+    secuencia.append(frame_landmarks)
 
-    # Procesar predicción
+    # 4. Procesar Predicción
     if len(secuencia) == FRAMES_POR_SECUENCIA:
-        frames_validos = sum(any(x != 0 for x in frame) for frame in secuencia)
+        # Validar que al menos la mitad de los frames tengan una mano detectada
+        frames_validos = sum(1 for f in secuencia if any(x != 0 for x in f))
+        
         if frames_validos >= FRAMES_POR_SECUENCIA // 2:
-            entrada = np.expand_dims(np.array(secuencia), axis=0)  # (1, 20, 63)
-            pred = model.predict(entrada)[0]
+            entrada = np.expand_dims(np.array(secuencia), axis=0)
+            pred = model.predict(entrada, verbose=0)[0]
             clase = np.argmax(pred)
-            etiqueta = encoder.inverse_transform([clase])[0]
 
-            if etiqueta != prediccion_actual:
-                prediccion_actual = etiqueta
-                print(f"🔤 Detectado: {etiqueta}")
+            # --- VALIDACIÓN DE ETIQUETA ---
+            if clase < len(encoder.classes_):
+                etiqueta = encoder.inverse_transform([clase])[0]
 
-                if etiqueta in etiquetas_letras:
-                    palabra_actual += etiqueta
-                else:
-                    texto += " " + etiqueta
-                    palabra_actual = ""
+                # Lógica de construcción de texto
+                if etiqueta != prediccion_actual:
+                    prediccion_actual = etiqueta
+                    print(f"🔤 Detectado: {etiqueta}")
 
-    # Mostrar resultado
+                    if etiqueta.lower() in etiquetas_letras:
+                        palabra_actual += etiqueta
+                    else:
+                        # Si es una palabra completa o espacio, añadir al texto
+                        texto += " " + palabra_actual + " " + etiqueta
+                        palabra_actual = ""
+            else:
+                # Si el modelo predice algo fuera de rango, lo ignoramos para evitar crash
+                pass
+        else:
+            prediccion_actual = ""
+
+    # 5. Mostrar resultado en pantalla
+    # Dibujamos un fondo oscuro para que el texto se lea mejor
+    cv2.rectangle(frame, (0, 0), (640, 60), (0, 0, 0), -1)
     cv2.putText(frame, f"Texto: {texto} {palabra_actual}", (10, 40),
-                cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 0), 2)
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 0), 2)
 
-    cv2.imshow("Traductor en vivo unificado", frame)
+    cv2.imshow("Traductor Unificado", frame)
 
-    if cv2.waitKey(1) & 0xFF == 27:  # ESC para salir
+    if cv2.waitKey(1) & 0xFF == 27: # ESC
         break
 
 cap.release()

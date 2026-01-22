@@ -1,76 +1,88 @@
 import cv2
 import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
 import numpy as np
 import os
 import time
 
-# CONFIGURACIÓN
-LETRA = "b"  # Cambia esta letra manualmente cada vez
+LETRA = "b"  # Cambia la letra aquí
 FRAMES_POR_SECUENCIA = 20
 NUM_MUESTRAS = 30
-TIEMPO_PREPARACION = 3  # segundos para prepararte antes de grabar
+TIEMPO_PREPARACION = 3 
 
-# Inicializar MediaPipe
-mp_hands = mp.solutions.hands
-hands = mp_hands.Hands(static_image_mode=False, max_num_hands=2)
-mp_draw = mp.solutions.drawing_utils
+# --- CONFIGURACIÓN MEDIAPIPE ---
+base_options = python.BaseOptions(model_asset_path='hand_landmarker.task')
+options = vision.HandLandmarkerOptions(
+    base_options=base_options,
+    running_mode=vision.RunningMode.VIDEO,
+    num_hands=2,
+    min_hand_detection_confidence=0.5
+)
+detector = vision.HandLandmarker.create_from_options(options)
 
 # Carpeta de salida
 ruta_salida = f"datos_secuencias/{LETRA}"
 os.makedirs(ruta_salida, exist_ok=True)
 
 cap = cv2.VideoCapture(0)
-print(f"Iniciando grabación de la letra: '{LETRA}'")
-print("El sistema te dará 3 segundos para prepararte antes de grabar.")
+print(f"Preparado para grabar letra: '{LETRA}'")
 
-contador = 0
-
-while contador < NUM_MUESTRAS:
-    print(f"\nPreparándote para grabar muestra {contador+1}/{NUM_MUESTRAS}...")
-    time.sleep(TIEMPO_PREPARACION)
+for contador in range(NUM_MUESTRAS):
+    for i in range(TIEMPO_PREPARACION, 0, -1):
+        ret, frame = cap.read()
+        cv2.putText(frame, f"PREPARATE: {i}", (150, 250), 
+                    cv2.FONT_HERSHEY_SIMPLEX, 3, (0, 0, 255), 10)
+        cv2.imshow("Grabacion de Secuencias", frame)
+        cv2.waitKey(1000)
 
     secuencia = []
-    frames_grabados = 0
+    print(f"Grabando muestra {contador + 1}...")
 
-    while frames_grabados < FRAMES_POR_SECUENCIA:
+    for f_idx in range(FRAMES_POR_SECUENCIA):
         ret, frame = cap.read()
-        if not ret:
-            break
+        if not ret: break
 
         img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        result = hands.process(img_rgb)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
+        
+        timestamp_ms = int(time.time() * 1000)
+        result = detector.detect_for_video(mp_image, timestamp_ms)
 
         frame_landmarks = []
 
-        if result.multi_hand_landmarks:
-            manos = result.multi_hand_landmarks
+        # Lógica de 126 puntos (2 manos)
+        if result.hand_landmarks:
+            manos = result.hand_landmarks
             for i in range(2):
                 if i < len(manos):
-                    for lm in manos[i].landmark:
+                    for lm in manos[i]:
                         frame_landmarks.extend([lm.x, lm.y, lm.z])
+                    # Dibujar puntos en pantalla
+                    for lm in manos[i]:
+                        px, py = int(lm.x * frame.shape[1]), int(lm.y * frame.shape[0])
+                        cv2.circle(frame, (px, py), 3, (0, 255, 0), -1)
                 else:
+                    # Rellenar con ceros si falta la segunda mano
                     frame_landmarks.extend([0]*63)
-            for handLms in manos:
-                mp_draw.draw_landmarks(frame, handLms, mp_hands.HAND_CONNECTIONS)
         else:
+            # Rellenar con ceros si no hay ninguna mano
             frame_landmarks = [0] * 126
 
         secuencia.append(frame_landmarks)
-        frames_grabados += 1
 
-        mensaje = f"Grabando muestra {contador+1}/{NUM_MUESTRAS}... Frame {frames_grabados}/{FRAMES_POR_SECUENCIA}"
-        cv2.putText(frame, mensaje, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0,255,0), 2)
-        cv2.imshow("Grabación de letra (2 manos)", frame)
+        # UI de grabación
+        cv2.rectangle(frame, (0,0), (640, 40), (0,255,0), -1)
+        cv2.putText(frame, f"GRABANDO MUESTRA {contador+1} | Frame {f_idx+1}", 
+                    (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0,0,0), 2)
+        cv2.imshow("Grabacion de Secuencias", frame)
+        cv2.waitKey(1)
 
-        if cv2.waitKey(1) & 0xFF == 27:
-            cap.release()
-            cv2.destroyAllWindows()
-            exit()
+    # Guardar datos
+    nombre_archivo = f"{ruta_salida}/{LETRA}_{contador}.npz"
+    np.savez(nombre_archivo, datos=np.array(secuencia), etiqueta=LETRA)
+    print(f"Guardado: {nombre_archivo}")
 
-    np.savez(f"{ruta_salida}/{LETRA}_{contador}.npz", datos=np.array(secuencia), etiqueta=LETRA)
-    print(f"Muestra {contador+1} guardada.")
-    contador += 1
-
-print("\n✅ Grabación completa.")
+print("\n✅ Proceso terminado.")
 cap.release()
 cv2.destroyAllWindows()
