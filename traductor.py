@@ -8,75 +8,170 @@ import joblib
 from collections import deque
 import time
 
-# --- CONFIGURACIÓN DE MEDIAPIPE TASKS ---
-base_options = python.BaseOptions(model_asset_path='hand_landmarker.task')
-options = vision.HandLandmarkerOptions(
-    base_options=base_options,
-    running_mode=vision.RunningMode.VIDEO, # Optimizado para webcam
-    num_hands=1,
-    min_hand_detection_confidence=0.5
-)
-detector = vision.HandLandmarker.create_from_options(options)
-
-# --- CARGAR MODELO Y ENCODER ---
-model = load_model("modelo_lstm_1.h5")
-encoder = joblib.load("etiquetas_encoder.pkl")
-
-FRAMES_POR_SECUENCIA = 20
-secuencia = deque(maxlen=FRAMES_POR_SECUENCIA)
-cap = cv2.VideoCapture(0)
-prediccion_actual = ""
-
-print("Traductor iniciado. Presiona ESC para salir.")
-
-while cap.isOpened():
-    ret, frame = cap.read()
-    if not ret: break
-
-    img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
-    
-    timestamp_ms = int(time.time() * 1000)
-    result = detector.detect_for_video(mp_image, timestamp_ms)
-
-    frame_landmarks = []
-
-    # 3. Procesar resultados (Ahora ajustado a 63 dimensiones para tu modelo)
-    if result.hand_landmarks:
-        # Tomamos solo la primera mano detectada
-        mano_principal = result.hand_landmarks[0]
-        for lm in mano_principal:
-            frame_landmarks.extend([lm.x, lm.y, lm.z])
-    else:
-        # Si no hay mano, enviamos 63 ceros (21 puntos * 3 coordenadas)
-        frame_landmarks = [0] * 63
-
-    secuencia.append(frame_landmarks)
-
-    # 4. Predicción con LSTM
-    if len(secuencia) == FRAMES_POR_SECUENCIA:
-        frames_validos = sum(1 for f in secuencia if any(x != 0 for x in f))
+class SignDetector:
+    """
+    Clase para detectar y reconocer lenguaje de señas usando MediaPipe y LSTM
+    """
+    def __init__(self, model_path="modelo_lstm_1.h5", 
+                 encoder_path="etiquetas_encoder.pkl",
+                 hand_model_path="hand_landmarker.task"):
+        """
+        Inicializa el detector de señas
         
-        if frames_validos >= FRAMES_POR_SECUENCIA // 2:
-            entrada = np.expand_dims(np.array(secuencia), axis=0)
-            pred = model.predict(entrada, verbose=0)[0]
-            pred_clase = np.argmax(pred)
+        Args:
+            model_path: Ruta al modelo LSTM entrenado
+            encoder_path: Ruta al encoder de etiquetas
+            hand_model_path: Ruta al modelo de MediaPipe Hand Landmarker
+        """
+        # Configuración de MediaPipe Tasks
+        base_options = python.BaseOptions(model_asset_path=hand_model_path)
+        options = vision.HandLandmarkerOptions(
+            base_options=base_options,
+            running_mode=vision.RunningMode.VIDEO,
+            num_hands=1,
+            min_hand_detection_confidence=0.5
+        )
+        self.detector = vision.HandLandmarker.create_from_options(options)
+        
+        # Cargar modelo y encoder
+        self.model = load_model(model_path)
+        self.encoder = joblib.load(encoder_path)
+        
+        # Configuración de secuencias
+        self.FRAMES_POR_SECUENCIA = 20
+        self.secuencia = deque(maxlen=self.FRAMES_POR_SECUENCIA)
+        
+        # Estado actual
+        self.prediccion_actual = ""
+        self.confianza_actual = 0.0
+        self.hand_detected = False
+        
+    def procesar_frame(self, frame):
+        """
+        Procesa un frame de video y retorna la predicción
+        
+        Args:
+            frame: Frame BGR de OpenCV
             
-            if pred_clase < len(encoder.classes_):
-                prediccion_actual = encoder.inverse_transform([pred_clase])[0]
-            else:
-                prediccion_actual = f"ID {pred_clase} (Sin etiqueta)"
-                print(f"Advertencia: El modelo predijo el índice {pred_clase}, pero el encoder solo llega hasta {len(encoder.classes_)-1}")
+        Returns:
+            tuple: (frame_procesado, prediccion, confianza, hand_detected)
+        """
+        # Convertir a RGB para MediaPipe
+        img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
+        
+        # Detectar manos
+        timestamp_ms = int(time.time() * 1000)
+        result = self.detector.detect_for_video(mp_image, timestamp_ms)
+        
+        frame_landmarks = []
+        self.hand_detected = False
+        
+        # Procesar landmarks (63 dimensiones: 21 puntos * 3 coordenadas)
+        if result.hand_landmarks:
+            self.hand_detected = True
+            mano_principal = result.hand_landmarks[0]
+            for lm in mano_principal:
+                frame_landmarks.extend([lm.x, lm.y, lm.z])
+            
+            # Dibujar landmarks en el frame (opcional)
+            frame = self._dibujar_landmarks(frame, result)
         else:
-            prediccion_actual = ""
-
-    # 5. Visualización
-    if prediccion_actual:
-        cv2.putText(frame, f"Palabra: {prediccion_actual}", (10, 40),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 0, 0), 3)
-
-    cv2.imshow("Traductor con Tasks API", frame)
-    if cv2.waitKey(1) & 0xFF == 27: break
-
-cap.release()
-cv2.destroyAllWindows()
+            # Si no hay mano, agregar ceros
+            frame_landmarks = [0] * 63
+        
+        # Agregar a la secuencia
+        self.secuencia.append(frame_landmarks)
+        
+        # Hacer predicción cuando tengamos suficientes frames
+        if len(self.secuencia) == self.FRAMES_POR_SECUENCIA:
+            self._predecir()
+        
+        return frame, self.prediccion_actual, self.confianza_actual, self.hand_detected
+    
+    def _predecir(self):
+        """
+        Realiza la predicción con el modelo LSTM
+        """
+        # Verificar que tengamos suficientes frames válidos
+        frames_validos = sum(1 for f in self.secuencia if any(x != 0 for x in f))
+        
+        if frames_validos >= self.FRAMES_POR_SECUENCIA // 2:
+            entrada = np.expand_dims(np.array(self.secuencia), axis=0)
+            pred = self.model.predict(entrada, verbose=0)[0]
+            pred_clase = np.argmax(pred)
+            self.confianza_actual = float(pred[pred_clase])
+            
+            if pred_clase < len(self.encoder.classes_):
+                self.prediccion_actual = self.encoder.inverse_transform([pred_clase])[0]
+            else:
+                self.prediccion_actual = f"ID {pred_clase} (Sin etiqueta)"
+                print(f"Advertencia: Índice {pred_clase} fuera de rango")
+        else:
+            self.prediccion_actual = ""
+            self.confianza_actual = 0.0
+    
+    def _dibujar_landmarks(self, frame, result):
+        """
+        Dibuja los landmarks de la mano en el frame
+        
+        Args:
+            frame: Frame BGR de OpenCV
+            result: Resultado de MediaPipe Hand Landmarker
+            
+        Returns:
+            frame: Frame con landmarks dibujados
+        """
+        if result.hand_landmarks:
+            h, w, _ = frame.shape
+            mano = result.hand_landmarks[0]
+            
+            # Dibujar puntos
+            for lm in mano:
+                cx, cy = int(lm.x * w), int(lm.y * h)
+                cv2.circle(frame, (cx, cy), 5, (0, 255, 255), -1)
+            
+            # Dibujar conexiones (opcional - puedes personalizarlo)
+            conexiones = [
+                (0, 1), (1, 2), (2, 3), (3, 4),  # Pulgar
+                (0, 5), (5, 6), (6, 7), (7, 8),  # Índice
+                (0, 9), (9, 10), (10, 11), (11, 12),  # Medio
+                (0, 13), (13, 14), (14, 15), (15, 16),  # Anular
+                (0, 17), (17, 18), (18, 19), (19, 20),  # Meñique
+                (5, 9), (9, 13), (13, 17)  # Palm
+            ]
+            
+            for conexion in conexiones:
+                pt1 = mano[conexion[0]]
+                pt2 = mano[conexion[1]]
+                x1, y1 = int(pt1.x * w), int(pt1.y * h)
+                x2, y2 = int(pt2.x * w), int(pt2.y * h)
+                cv2.line(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+        
+        return frame
+    
+    def reset_secuencia(self):
+        """
+        Reinicia la secuencia de frames
+        """
+        self.secuencia.clear()
+        self.prediccion_actual = ""
+        self.confianza_actual = 0.0
+    
+    def get_prediccion(self):
+        """
+        Obtiene la predicción actual y su confianza
+        
+        Returns:
+            tuple: (prediccion, confianza)
+        """
+        return self.prediccion_actual, self.confianza_actual
+    
+    def is_hand_detected(self):
+        """
+        Verifica si hay una mano detectada en el último frame
+        
+        Returns:
+            bool: True si hay mano detectada
+        """
+        return self.hand_detected
