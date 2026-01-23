@@ -1,42 +1,35 @@
 import customtkinter as ctk
 import cv2
-from PIL import Image, ImageTk
+import time
+from PIL import Image
 from datetime import datetime
-from traductor import SignDetector  # Importar la clase
+from traductor import SignDetector
+from components.live_translate import LiveTranslateFrame
+from components.train_ai import TrainAIFrame
 
-# Configuración de apariencia
 ctk.set_appearance_mode("dark")
 
 class SignToTextApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        
-        # Eliminar barra de título nativa
         self.overrideredirect(True)
         
-        # Configurar tamaño y centrar ventana
-        window_width = 1100
-        window_height = 720
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        x = (screen_width - window_width) // 2
-        y = (screen_height - window_height) // 2
+        # Ventana
+        window_width, window_height = 1200, 800
+        x = (self.winfo_screenwidth() - window_width) // 2
+        y = (self.winfo_screenheight() - window_height) // 2
         self.geometry(f"{window_width}x{window_height}+{x}+{y}")
+        self.configure(fg_color="#0a0f1a")
         
-        # Colores del tema
-        self.configure(fg_color="#081c1c")
-        
-        # Variables para mover la ventana
-        self.offset_x = 0
-        self.offset_y = 0
-        
-        # Variables
         self.camera_active = False
         self.cap = None
         self.current_sentence = []
-        self.current_image = None  # Mantener referencia de la imagen actual
+        self.detector_ready = False
+        self.last_word = None
         
-        # Inicializar el detector de señas
+        # Lista para guardar referencias de botones del sidebar
+        self.sidebar_buttons = []
+
         try:
             self.sign_detector = SignDetector(
                 model_path="modelo_lstm_1.h5",
@@ -45,441 +38,368 @@ class SignToTextApp(ctk.CTk):
             )
             self.detector_ready = True
         except Exception as e:
-            print(f"Error al cargar el detector: {e}")
-            self.detector_ready = False
-        
-        # Configurar grid principal
-        self.grid_columnconfigure(0, weight=1)  # Sidebar
-        self.grid_columnconfigure(1, weight=4)  # Main Feed
-        self.grid_columnconfigure(2, weight=2)  # Right Panel
+            print(f"Error: {e}")
+
+        # Grid principal
+        self.grid_columnconfigure(0, weight=0)  # Sidebar
+        self.grid_columnconfigure(1, weight=1)  # Contenedor dinámico
         self.grid_rowconfigure(1, weight=1)
+
+        self.create_header()
+        self.create_sidebar()
+
+        # CONTENEDOR DE PESTAÑAS
+        self.container = ctk.CTkFrame(self, fg_color="transparent")
+        self.container.grid(row=1, column=1, padx=20, pady=20, sticky="nsew")
+        self.container.grid_rowconfigure(0, weight=1)
+        self.container.grid_columnconfigure(0, weight=1)
+
+        self.frames = {}
+        for F in (LiveTranslateFrame, TrainAIFrame):
+            page_name = F.__name__
+            frame = F(parent=self.container, controller=self)
+            self.frames[page_name] = frame
+            frame.grid(row=0, column=0, sticky="nsew")
+
+        self.show_frame("LiveTranslateFrame")
+
+    def show_frame(self, page_name):
+        frame = self.frames[page_name]
+        frame.tkraise()
+        self.current_active_frame = frame
+
+    def create_header(self):
+        # Barra de título personalizada
+        self.header = ctk.CTkFrame(self, fg_color="#0a0f1a", height=70, corner_radius=0)
+        self.header.grid(row=0, column=0, columnspan=2, sticky="ew", padx=20)
         
-        self.create_ui()
-        
-    def create_ui(self):
-        # ===== BARRA DE TÍTULO PERSONALIZADA =====
-        self.header = ctk.CTkFrame(self, fg_color="#081c1c", height=60, corner_radius=0)
-        self.header.grid(row=0, column=0, columnspan=3, sticky="ew", padx=20)
-        
-        # Hacer que la ventana se pueda arrastrar desde el header
+        # Hacer que la ventana se pueda arrastrar
         self.header.bind('<Button-1>', self.start_move)
         self.header.bind('<B1-Motion>', self.do_move)
         
         # Logo y título
-        logo_label = ctk.CTkLabel(self.header, text="◆ SignToText ", 
-                                 font=("Segoe UI", 20, "bold"), text_color="#26c6da")
-        logo_label.pack(side="left", pady=15)
-        logo_label.bind('<Button-1>', self.start_move)
-        logo_label.bind('<B1-Motion>', self.do_move)
+        title_frame = ctk.CTkFrame(self.header, fg_color="transparent")
+        title_frame.pack(side="left", pady=15)
+        title_frame.bind('<Button-1>', self.start_move)
+        title_frame.bind('<B1-Motion>', self.do_move)
         
-        ai_label = ctk.CTkLabel(self.header, text="AI", 
-                               font=("Segoe UI", 20, "bold"), text_color="#00bcd4")
-        ai_label.pack(side="left", pady=15)
-        ai_label.bind('<Button-1>', self.start_move)
-        ai_label.bind('<B1-Motion>', self.do_move)
+        ctk.CTkLabel(
+            title_frame, 
+            text="Live ", 
+            font=("Segoe UI", 20, "bold"), 
+            text_color="white"
+        ).pack(side="left")
         
-        tagline = ctk.CTkLabel(self.header, text="  REAL-TIME TRANSLATION ENGINE", 
-                              font=("Segoe UI", 10), text_color="#3d5a5a")
-        tagline.pack(side="left", pady=(22, 15))
-        tagline.bind('<Button-1>', self.start_move)
-        tagline.bind('<B1-Motion>', self.do_move)
+        ctk.CTkLabel(
+            title_frame, 
+            text="Translate", 
+            font=("Segoe UI", 20, "bold"), 
+            text_color="#10b981"
+        ).pack(side="left")
         
-        # Estadísticas en el centro
-        stats_frame = ctk.CTkFrame(self.header, fg_color="transparent")
-        stats_frame.pack(side="left", expand=True)
-        stats_frame.bind('<Button-1>', self.start_move)
-        stats_frame.bind('<B1-Motion>', self.do_move)
-        
-        conf_label = ctk.CTkLabel(stats_frame, text="CONFIDENCE  ", 
-                                 font=("Segoe UI", 9), text_color="#3d5a5a")
-        conf_label.pack(side="left")
-        conf_label.bind('<Button-1>', self.start_move)
-        conf_label.bind('<B1-Motion>', self.do_move)
-        
-        self.conf_value = ctk.CTkLabel(stats_frame, text="0%  ", 
-                                      font=("Segoe UI", 11, "bold"), text_color="#26c6da")
-        self.conf_value.pack(side="left")
-        self.conf_value.bind('<Button-1>', self.start_move)
-        self.conf_value.bind('<B1-Motion>', self.do_move)
-        
-        lat_label = ctk.CTkLabel(stats_frame, text="LATENCY  ", 
-                                font=("Segoe UI", 9), text_color="#3d5a5a")
-        lat_label.pack(side="left")
-        lat_label.bind('<Button-1>', self.start_move)
-        lat_label.bind('<B1-Motion>', self.do_move)
-        
-        self.lat_value = ctk.CTkLabel(stats_frame, text="--ms", 
-                                     font=("Segoe UI", 11, "bold"), text_color="#26c6da")
-        self.lat_value.pack(side="left")
-        self.lat_value.bind('<Button-1>', self.start_move)
-        self.lat_value.bind('<B1-Motion>', self.do_move)
+        # Subtítulo
+        subtitle = ctk.CTkLabel(
+            self.header, 
+            text="UTILITY INTERFACE V4.2", 
+            font=("Segoe UI", 9), 
+            text_color="#4a5568"
+        )
+        subtitle.pack(side="left", pady=(22, 15), padx=(10, 0))
+        subtitle.bind('<Button-1>', self.start_move)
+        subtitle.bind('<B1-Motion>', self.do_move)
         
         # Botones de control
-        close_btn = ctk.CTkButton(self.header, text="✕", width=35, height=35,
-                                 fg_color="transparent", hover_color="#e74c3c",
-                                 font=("Segoe UI", 14), command=self.close_window,
-                                 corner_radius=8)
+        close_btn = ctk.CTkButton(
+            self.header, 
+            text="✕", 
+            width=35, 
+            height=35,
+            fg_color="transparent", 
+            hover_color="#ef4444",
+            font=("Segoe UI", 14), 
+            command=self.close_window,
+            corner_radius=8
+        )
         close_btn.pack(side="right", padx=2)
         
-        maximize_btn = ctk.CTkButton(self.header, text="□", width=35, height=35,
-                                    fg_color="transparent", hover_color="#1a3d3d",
-                                    font=("Segoe UI", 14), command=self.maximize_window,
-                                    corner_radius=8)
+        maximize_btn = ctk.CTkButton(
+            self.header, 
+            text="□", 
+            width=35, 
+            height=35,
+            fg_color="transparent", 
+            hover_color="#374151",
+            font=("Segoe UI", 14), 
+            command=self.maximize_window,
+            corner_radius=8
+        )
         maximize_btn.pack(side="right", padx=2)
         
-        minimize_btn = ctk.CTkButton(self.header, text="─", width=35, height=35,
-                                    fg_color="transparent", hover_color="#1a3d3d",
-                                    font=("Segoe UI", 14), command=self.minimize_window,
-                                    corner_radius=8)
-        minimize_btn.pack(side="right", padx=2)
-        
-        settings_btn = ctk.CTkButton(self.header, text="⚙", width=35, height=35,
-                                    fg_color="#1a3d3d", text_color="white",
-                                    font=("Segoe UI", 14), corner_radius=8,
-                                    hover_color="#0f2929")
-        settings_btn.pack(side="right", padx=5)
-        
-        self.cam_btn = ctk.CTkButton(self.header, text="📹 Camera Inactive",
-                                    fg_color="#1a3d3d", text_color="white",
-                                    font=("Segoe UI", 12, "bold"), corner_radius=20,
-                                    height=35, command=self.toggle_camera,
-                                    hover_color="#26c6da")
-        self.cam_btn.pack(side="right", padx=15)
-        
-        # ===== SIDEBAR IZQUIERDA =====
-        self.sidebar = ctk.CTkFrame(self, fg_color="#0a2525", corner_radius=15)
-        self.sidebar.grid(row=1, column=0, padx=(20, 10), pady=20, sticky="nsew")
-        
-        ctk.CTkLabel(self.sidebar, text="TOOLS", font=("Segoe UI", 11, "bold"),
-                    text_color="#3d5a5a").pack(anchor="w", padx=20, pady=(20, 10))
-        
-        tools = [
-            ("✨ Live Translate", "#1a3d3d"),
-            ("↺ History", "transparent"),
-            ("📖 Glossary", "transparent"),
-            ("📊 Analytics", "transparent")
-        ]
-        
-        for text, color in tools:
-            btn = ctk.CTkButton(self.sidebar, text=text, fg_color=color,
-                               anchor="w", corner_radius=10, height=40,
-                               hover_color="#0f2929" if color == "transparent" else "#163333")
-            btn.pack(fill="x", padx=10, pady=2)
-        
-        # Botón para limpiar secuencia
-        self.clear_seq_btn = ctk.CTkButton(self.sidebar, text="🔄 Reset Detection",
-                                          fg_color="#1a3d3d", corner_radius=10,
-                                          hover_color="#163333",
-                                          command=self.reset_detection)
-        self.clear_seq_btn.pack(fill="x", padx=15, pady=(10, 5))
-        
-        export_btn = ctk.CTkButton(self.sidebar, text="💾 EXPORT SESSION",
-                                  fg_color="#1a3d3d", corner_radius=10,
-                                  hover_color="#163333")
-        export_btn.pack(side="bottom", fill="x", padx=15, pady=20)
-        
-        # ===== PANEL CENTRAL - VIDEO =====
-        self.main_feed = ctk.CTkFrame(self, fg_color="transparent")
-        self.main_feed.grid(row=1, column=1, padx=10, pady=20, sticky="nsew")
-        
-        # Contenedor del video
-        self.video_container = ctk.CTkFrame(self.main_feed, fg_color="#000000",
-                                           corner_radius=25, border_width=2,
-                                           border_color="#1a3d3d")
-        self.video_container.pack(fill="both", expand=True)
-        
-        # Badge LIVE STREAM
-        self.live_badge = ctk.CTkLabel(self.video_container, text="⚫ OFFLINE",
-                                      font=("Segoe UI", 10, "bold"), text_color="white",
-                                      fg_color="#3d5a5a", corner_radius=8,
-                                      width=130, height=30)
-        self.live_badge.place(x=15, y=15)
-        
-        # Label del video
-        self.video_label = ctk.CTkLabel(self.video_container, 
-                                       text="Camera Inactive\n\nClick 'Camera Inactive' to start",
-                                       fg_color="#1a1a1a",
-                                       font=("Segoe UI", 14),
-                                       text_color="#3d5a5a")
-        self.video_label.pack(fill="both", expand=True, padx=10, pady=10)
-        
-        # Tracking label
-        self.tracking_label = ctk.CTkLabel(self.video_container, 
-                                          text="TRACKING: WAITING...",
-                                          font=("Segoe UI", 9, "bold"),
-                                          fg_color="#3d5a5a", text_color="white",
-                                          corner_radius=6, width=170, height=25)
-        
-        # Panel de texto reconocido
-        self.rec_box = ctk.CTkFrame(self.main_feed, fg_color="#0d2b2b",
-                                   corner_radius=20, height=120)
-        self.rec_box.pack(fill="x", pady=(15, 0))
-        
-        ctk.CTkLabel(self.rec_box, text="RECOGNIZED SIGN",
-                    font=("Segoe UI", 11), text_color="#3d5a5a").pack(pady=(10, 0))
-        
-        self.word_display = ctk.CTkLabel(self.rec_box, text="---",
-                                        font=("Segoe UI", 42, "bold"),
-                                        text_color="white")
-        self.word_display.pack(pady=5)
-        
-        # Barra de oración
-        self.sentence_bar = ctk.CTkFrame(self.main_feed, fg_color="#0a2525",
-                                    corner_radius=15, height=60)  
-        self.sentence_bar.pack(fill="x", pady=(15, 0))
-        self.sentence_bar.pack_propagate(False)
-        
-        # Frame para las palabras
-        self.scroll_container = ctk.CTkScrollableFrame(
-            self.sentence_bar, 
-            fg_color="transparent", 
-            orientation="vertical",
-            height=40,  
-            label_text="",
-            corner_radius=0,
-            scrollbar_button_color="#1a3d3d",
-            scrollbar_button_hover_color="#26c6da"
+        # Botón de cámara
+        self.cam_btn = ctk.CTkButton(
+            self.header,
+            text="📹 Camera Inactive",
+            fg_color="#374151",
+            hover_color="#4b5563",
+            text_color="white",
+            font=("Segoe UI", 11, "bold"),
+            corner_radius=20,
+            height=35,
+            width=170,
+            command=self.toggle_camera
         )
-        self.scroll_container.pack(side="left", fill="both", expand=True, padx=10, pady=5)
+        self.cam_btn.pack(side="right", padx=10)
+        
+    def tint_icon(self, icon_path, color):
+        img = Image.open(icon_path).convert("RGBA")
+        r, g, b = color
 
-        self.sentence_label = ctk.CTkLabel(self.scroll_container, text="",
-                                            wraplength=550,
-                                            justify="left",
-                                            font=("Segoe UI", 12),
-                                            text_color="#26c6da")
-        self.sentence_label.pack(fill="x", expand=True, pady=0, padx=5)
-        
-        clear_btn = ctk.CTkButton(self.sentence_bar, text="Clear", width=70,
-                                 fg_color="transparent", text_color="#3d5a5a",
-                                 corner_radius=10, hover_color="#1a3d3d",
-                                 command=self.clear_sentence)
-        clear_btn.pack(side="right", padx=5, pady=10)
-        
-        copy_btn = ctk.CTkButton(self.sentence_bar, text="📋 Copy", width=80,
-                                fg_color="#00bcd4", text_color="#081c1c",
-                                corner_radius=10, hover_color="#26c6da",
-                                font=("Segoe UI", 11, "bold"),
-                                command=self.copy_sentence)
-        copy_btn.pack(side="right", padx=10, pady=10)
-        
-        # ===== PANEL DERECHO =====
-        self.right_panel = ctk.CTkFrame(self, fg_color="transparent")
-        self.right_panel.grid(row=1, column=2, padx=(10, 20), pady=20, sticky="nsew")
-        
-        # Recent Activity
-        self.act_box = ctk.CTkFrame(self.right_panel, fg_color="#0a2525",
-                                   corner_radius=20)
-        self.act_box.pack(fill="both", expand=True, pady=(0, 15))
-        
-        act_header = ctk.CTkFrame(self.act_box, fg_color="transparent")
-        act_header.pack(fill="x", padx=20, pady=15)
-        
-        ctk.CTkLabel(act_header, text="RECENT ACTIVITY",
-                    font=("Segoe UI", 12, "bold"),
-                    text_color="#3d5a5a").pack(side="left")
-        
-        refresh_btn = ctk.CTkLabel(act_header, text="↻",
-                                  font=("Segoe UI", 14),
-                                  text_color="#3d5a5a",
-                                  cursor="hand2")
-        refresh_btn.pack(side="right")
-        
-        # Frame scrollable para mensajes
-        self.messages_frame = ctk.CTkScrollableFrame(self.act_box, 
-                                                     fg_color="transparent",
-                                                     height=200)
-        self.messages_frame.pack(fill="both", expand=True, padx=15, pady=(0, 15))
-        
-        # Quick Glossary
-        self.glo_box = ctk.CTkFrame(self.right_panel, fg_color="#0a2525",
-                                   corner_radius=20)
-        self.glo_box.pack(fill="both", expand=True)
-        
-        glo_header = ctk.CTkFrame(self.glo_box, fg_color="transparent")
-        glo_header.pack(fill="x", padx=20, pady=15)
-        
-        ctk.CTkLabel(glo_header, text="QUICK GLOSSARY",
-                    font=("Segoe UI", 12, "bold"),
-                    text_color="#3d5a5a").pack(side="left")
-        
-        view_all = ctk.CTkLabel(glo_header, text="View All",
-                               font=("Segoe UI", 10),
-                               text_color="#26c6da",
-                               cursor="hand2")
-        view_all.pack(side="right")
-        
-        # Iconos de glosario
-        glossary_items = [
-            ("👋", "HELLO", "🙏", "PLEASE"),
-            ("❤️", "LOVE", "👍", "GOOD")
-        ]
-        
-        for icon1, text1, icon2, text2 in glossary_items:
-            row_frame = ctk.CTkFrame(self.glo_box, fg_color="transparent")
-            row_frame.pack(fill="x", padx=15, pady=3)
-            
-            for icon, text in [(icon1, text1), (icon2, text2)]:
-                item = ctk.CTkFrame(row_frame, fg_color="#0d2b2b",
-                                   corner_radius=12, width=110, height=85)
-                item.pack(side="left", padx=5)
-                
-                icon_label = ctk.CTkLabel(item, text=icon,
-                                         font=("Segoe UI", 28),
-                                         text_color="#26c6da")
-                icon_label.pack(pady=(15, 5))
-                
-                text_label = ctk.CTkLabel(item, text=text,
-                                         font=("Segoe UI", 9, "bold"),
-                                         text_color="white")
-                text_label.pack(pady=(0, 10))
+        pixels = img.load()
+        for y in range(img.height):
+            for x in range(img.width):
+                pr, pg, pb, pa = pixels[x, y]
+                if pa > 0:
+                    pixels[x, y] = (r, g, b, pa)
+
+        return img
     
+    def menu_sidebar_button(self, icon, text, frame_name, active=False):
+        PRIMARY = "#10b981"
+        ACTIVE_BAR = "#34f5c5"
+        BG = "#1a2332"
+        INACTIVE_COLOR = "#6b7280"
+
+        live_card = ctk.CTkFrame(
+            self.sidebar,
+            fg_color=BG if active else "#1a2332",
+            corner_radius=0,
+            width=70,
+            height=80
+        )
+        live_card.pack(pady=(0, 1))
+        live_card.pack_propagate(False)
+
+        # Barra izquierda (indicador)
+        indicator = ctk.CTkFrame(
+            live_card,
+            width=4,
+            fg_color=ACTIVE_BAR if active else "#1a2332",
+            corner_radius=0
+        )
+        indicator.pack(side="left", fill="y")
+
+        # Contenedor del contenido
+        content = ctk.CTkFrame(
+            live_card,
+            fg_color="transparent"
+        )
+        content.pack(expand=True, fill="both")
+
+        # Icono con color dinámico
+        icon_color = (16, 185, 129) if active else (107, 114, 128)
+        live_icon = ctk.CTkImage(
+            self.tint_icon(icon, icon_color),
+            size=(28, 28)
+        )
+
+        icon_label = ctk.CTkLabel(
+            content,
+            image=live_icon,
+            text=""
+        )
+        icon_label.pack(expand=True)
+        icon_label.icon_path = icon  # Guardar ruta para regenerar
+
+        # Texto con color dinámico
+        text_label = ctk.CTkLabel(
+            content,
+            text=text,
+            font=("Segoe UI", 10, "bold"),
+            text_color=PRIMARY if active else INACTIVE_COLOR,
+            justify="center"
+        )
+        text_label.pack(pady=(0, 8), padx=5)
+
+        # Click handler
+        def on_click(_):
+            self.set_active_sidebar(live_card, indicator, icon_label, text_label, icon, frame_name)
+            self.show_frame(frame_name)
+
+        for widget in (live_card, content, icon_label, text_label):
+            widget.bind("<Button-1>", on_click)
+            widget.configure(cursor="hand2")
+
+        # Guardar referencias
+        button_data = {
+            'card': live_card,
+            'indicator': indicator,
+            'icon_label': icon_label,
+            'text_label': text_label,
+            'icon_path': icon
+        }
+        self.sidebar_buttons.append(button_data)
+
+        return live_card, indicator
+
+    def set_active_sidebar(self, active_card, active_indicator, active_icon_label, active_text_label, icon_path, frame_name):
+        PRIMARY = "#10b981"
+        ACTIVE_BAR = "#34f5c5"
+        INACTIVE_COLOR = "#6b7280"
+        
+        # Desactivar todos los botones
+        for button_data in self.sidebar_buttons:
+            button_data['indicator'].configure(fg_color="#1a2332")
+            button_data['card'].configure(fg_color="#1a2332")
+            button_data['text_label'].configure(text_color=INACTIVE_COLOR)
+            
+            # Cambiar icono a color inactivo
+            inactive_icon = ctk.CTkImage(
+                self.tint_icon(button_data['icon_path'], (107, 114, 128)),
+                size=(28, 28)
+            )
+            button_data['icon_label'].configure(image=inactive_icon)
+
+        # Activar el botón seleccionado
+        active_indicator.configure(fg_color=ACTIVE_BAR)
+        active_card.configure(fg_color="#1a2332")
+        active_text_label.configure(text_color=PRIMARY)
+        
+        # Cambiar icono a color activo
+        active_icon = ctk.CTkImage(
+            self.tint_icon(icon_path, (16, 185, 129)),
+            size=(28, 28)
+        )
+        active_icon_label.configure(image=active_icon)
+
+    def create_sidebar(self):
+        # Sidebar vertical con iconos
+        self.sidebar = ctk.CTkFrame(
+            self,
+            fg_color="#0f1419",
+            corner_radius=0,
+            width=60
+        )
+        self.sidebar.grid(row=1, column=0, padx=0, pady=0, sticky="nsew")
+        self.sidebar.grid_propagate(False)
+
+        # Botones del sidebar
+        self.menu_sidebar_button("icons/translate.png", "LIVE\nTRANSLATE", "LiveTranslateFrame", active=True)
+        self.menu_sidebar_button("icons/model_training.png", "TRAIN AI", "TrainAIFrame", active=False)
+
     def toggle_camera(self):
+        active_frame = self.frames["LiveTranslateFrame"]
         if not self.camera_active:
             self.camera_active = True
             self.cap = cv2.VideoCapture(0)
-            self.cam_btn.configure(text="📹 Camera Active", fg_color="#00bcd4", 
-                                  text_color="#081c1c")
-            self.live_badge.configure(text="🔴 LIVE STREAM", fg_color="#dc2626")
+            self.cam_btn.configure(
+                text="📹 Camera Active", 
+                fg_color="#10b981",
+                hover_color="#059669"
+            )
+            active_frame.det_status.configure(text="● ACTIVE", text_color="#10b981")
+            active_frame.live_badge.configure(text="🔴 LIVE FEED", fg_color="#ef4444")
             self.update_video()
         else:
-            self.clear_sentence()
             self.camera_active = False
-            if self.cap:
+            if self.cap: 
                 self.cap.release()
-            self.cam_btn.configure(text="📹 Camera Inactive", fg_color="#1a3d3d",
-                                  text_color="white")
-            self.live_badge.configure(text="⚫ OFFLINE", fg_color="#3d5a5a")
-            
-            # Limpiar la imagen y restablecer el texto
-            self.current_image = None
-            self.video_label.configure(image="", 
-                                      text="Camera Inactive\n\nClick 'Camera Inactive' to start")
-            self.tracking_label.place_forget()
-    
+            self.cam_btn.configure(
+                text="📹 Camera Inactive", 
+                fg_color="#374151",
+                hover_color="#4b5563"
+            )
+            active_frame.live_badge.configure(text="⚫ OFFLINE", fg_color="#374151")
+            active_frame.det_status.configure(text="● INACTIVE", text_color="#ef4444")
+            active_frame.video_label.configure(
+                image="", 
+                text="Camera Inactive\nClick 'Camera Inactive' to start"
+            )
+            active_frame.tracking_label.place_forget()
+
     def update_video(self):
-        if self.camera_active and self.cap and self.detector_ready:
+        if self.camera_active and self.cap:
             ret, frame = self.cap.read()
             if ret:
                 frame = cv2.flip(frame, 1)
-                
-                # Procesar frame con el detector de señas
-                import time
                 start_time = time.time()
+                frame_processed, pred, conf, hand = self.sign_detector.procesar_frame(frame)
+                lat = int((time.time() - start_time) * 1000)
                 
-                frame_processed, prediccion, confianza, hand_detected = \
-                    self.sign_detector.procesar_frame(frame)
+                # Actualizar Frame Activo
+                active_frame = self.frames["LiveTranslateFrame"]
+                active_frame.conf_val_label.configure(text=f"{int(conf * 100)}%")
+                active_frame.conf_bar.set(conf)
                 
-                # Calcular latencia
-                latency_ms = int((time.time() - start_time) * 1000)
-                
-                # Actualizar UI con los resultados
-                self.update_prediction_ui(prediccion, confianza, hand_detected, latency_ms)
-                
-                # Mostrar video - IMPORTANTE: Mantener referencia de la imagen
+                # Imagen
                 img = Image.fromarray(cv2.cvtColor(frame_processed, cv2.COLOR_BGR2RGB))
-                self.current_image = ctk.CTkImage(light_image=img, dark_image=img, 
-                                                  size=(580, 420))
-                self.video_label.configure(image=self.current_image, text="")
-        
-        if self.camera_active:
+                ctk_img = ctk.CTkImage(img, size=(640, 480))
+                active_frame.video_label.configure(image=ctk_img, text="")
+
+                # Tracking
+                if hand:
+                    active_frame.tracking_label.configure(
+                        text="R. HAND: TRACKED", 
+                        fg_color="#10b981", 
+                        text_color="white"
+                    )
+                    active_frame.tracking_label.place(relx=0.5, rely=0.45, anchor="center")
+                else:
+                    active_frame.tracking_label.place_forget()
+
+                # Predicción
+                if pred and pred != "":
+                    active_frame.update_word_display(pred)
+                    
+                    # Agregar a la oración solo si es una palabra nueva
+                    if self.last_word != pred:
+                        self.last_word = pred
+                        self.current_sentence.append(pred)
+                        
+                        # Actualizar texto de la oración
+                        active_frame.update_sentence_text(self.current_sentence)
+                        
+                        # Agregar a actividad
+                        active_frame.add_activity_message(
+                            datetime.now().strftime("%H:%M AM"),
+                            pred
+                        )
+                else:
+                    if not self.current_sentence:
+                        active_frame.update_word_display("---")
+
             self.after(10, self.update_video)
-    
-    def update_prediction_ui(self, prediccion, confianza, hand_detected, latency_ms):
-        """Actualiza la interfaz con la predicción actual"""
-        # Actualizar confianza y latencia
-        self.conf_value.configure(text=f"{int(confianza * 100)}%  ")
-        self.lat_value.configure(text=f"{latency_ms}ms")
-        
-        # Actualizar tracking label
-        if hand_detected:
-            self.tracking_label.configure(text="TRACKING: HAND DETECTED",
-                                        fg_color="#00bcd4", text_color="#081c1c")
-            self.tracking_label.place(relx=0.5, rely=0.5, anchor="center")
-        else:
-            self.tracking_label.configure(text="TRACKING: NO HAND",
-                                        fg_color="#3d5a5a", text_color="white")
-            self.tracking_label.place(relx=0.5, rely=0.5, anchor="center")
-        
-        # Actualizar palabra reconocida
-        if prediccion and prediccion != "":
-            self.word_display.configure(text=f"{prediccion}  ✔")
-            
-            # Agregar a la oración si es una palabra nueva
-            if len(self.current_sentence) == 0 or self.current_sentence[-1] != prediccion:
-                self.add_word_to_sentence(prediccion)
-        else:
-            self.word_display.configure(text="---")
-    
-    def add_word_to_sentence(self, word):
-        """Agrega una palabra a la oración actual"""
-        self.current_sentence.append(word)
-        self.update_sentence_display()
-        
-        # Agregar a la actividad reciente
-        current_time = datetime.now().strftime("%H:%M")
-        self.add_activity_message(current_time, word)
-    
-    def update_sentence_display(self):
-        """Actualiza la visualización de la oración"""
-        sentence = " ".join(self.current_sentence)
-        self.sentence_label.configure(text=sentence)
-    
-    def add_activity_message(self, time, message):
-        """Agrega un mensaje a la actividad reciente"""
-        msg_frame = ctk.CTkFrame(self.messages_frame, fg_color="#0d2b2b",
-                                corner_radius=12, height=55)
-        msg_frame.pack(fill="x", pady=3)
-        
-        time_label = ctk.CTkLabel(msg_frame, text=time,
-                                 font=("Segoe UI", 9),
-                                 text_color="#3d5a5a")
-        time_label.pack(anchor="w", padx=12, pady=(8, 0))
-        
-        msg_label = ctk.CTkLabel(msg_frame, text=message,
-                                font=("Segoe UI", 10),
-                                text_color="white", anchor="w")
-        msg_label.pack(anchor="w", padx=12, pady=(0, 8))
-    
+
     def clear_sentence(self):
         """Limpia la oración actual"""
         self.current_sentence.clear()
-        self.update_sentence_display()
-    
+        self.last_word = None
+        active_frame = self.frames["LiveTranslateFrame"]
+        active_frame.update_sentence_text([])
+        active_frame.update_word_display("---")
+
     def copy_sentence(self):
         """Copia la oración al portapapeles"""
         sentence = " ".join(self.current_sentence)
         self.clipboard_clear()
         self.clipboard_append(sentence)
-    
-    def reset_detection(self):
-        """Reinicia el detector de señas"""
-        if self.detector_ready:
-            self.sign_detector.reset_secuencia()
-            self.word_display.configure(text="---")
-            self.conf_value.configure(text="0%  ")
-    
-    def start_move(self, event):
-        self.offset_x = event.x
-        self.offset_y = event.y
-    
-    def do_move(self, event):
-        x = self.winfo_x() + event.x - self.offset_x
-        y = self.winfo_y() + event.y - self.offset_y
-        self.geometry(f"+{x}+{y}")
-    
-    def minimize_window(self):
-        self.iconify()
-    
+        print(f"Copiado: {sentence}")
+
     def maximize_window(self):
         if self.state() == 'normal':
             self.state('zoomed')
         else:
             self.state('normal')
-    
+
+    def start_move(self, event): 
+        self.offset_x, self.offset_y = event.x, event.y
+        
+    def do_move(self, event): 
+        self.geometry(f"+{self.winfo_x() + event.x - self.offset_x}+{self.winfo_y() + event.y - self.offset_y}")
+        
     def close_window(self):
-        if self.cap:
+        if self.cap: 
             self.cap.release()
-        self.quit()
+        self.destroy()
 
 if __name__ == "__main__":
     app = SignToTextApp()
