@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from PIL import Image
 from datetime import datetime
 
 class LiveTranslateFrame(ctk.CTkFrame):
@@ -30,7 +31,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
         # Video label
         self.video_label = ctk.CTkLabel(
             self.video_container, 
-            text="Camera Inactive\n\nClick 'Camera Inactive' to start",
+            text="Camara Inactiva\n\nClick 'Camara Inactiva' para comenzar",
             fg_color="#0f1419", 
             font=("Segoe UI", 14), 
             text_color="#4a5568",
@@ -47,7 +48,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
             fg_color="#374151",
             bg_color="transparent", 
             corner_radius=8,
-            width=100, 
+            width=80, 
             height=28
         )
         self.live_badge.place(x=25, y=25)
@@ -77,7 +78,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
         
         ctk.CTkLabel(
             self.rec_box, 
-            text="DETECTED MEANING", 
+            text="Palabra reconocida:", 
             font=("Segoe UI", 10), 
             text_color="#6b7280"
         ).pack(pady=(15, 5))
@@ -155,10 +156,15 @@ class LiveTranslateFrame(ctk.CTkFrame):
         )
         self.clear_btn.pack(side="left", padx=5)
         
+        img_copy = ctk.CTkImage(
+            Image.open("icons/copy.png"),
+            size=(20, 20),
+        )
         # Botón de copiar
         self.copy_btn = ctk.CTkButton(
             buttons_frame,
-            text="📋 COPY",
+            text="COPIAR",
+            image=img_copy,
             width=100,
             height=40,
             fg_color="#10b981",
@@ -184,7 +190,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
 
         ctk.CTkLabel(
             self.status_box, 
-            text="MODEL STATUS", 
+            text="ESTADO DEL MODELO", 
             font=("Segoe UI", 11, "bold"), 
             text_color="#6b7280"
         ).pack(anchor="w", padx=20, pady=(15, 10))
@@ -195,7 +201,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
         
         ctk.CTkLabel(
             conf_row, 
-            text="CONFIDENCE", 
+            text="CONFIANZA", 
             font=("Segoe UI", 10), 
             text_color="#6b7280"
         ).pack(side="left")
@@ -225,14 +231,14 @@ class LiveTranslateFrame(ctk.CTkFrame):
         
         ctk.CTkLabel(
             det_row, 
-            text="DETECTION", 
+            text="ESTADO DETECCIÓN", 
             font=("Segoe UI", 10), 
             text_color="#6b7280"
         ).pack(side="left")
 
         self.det_status = ctk.CTkLabel(
             det_row, 
-            text="● INACTIVE", 
+            text="● INACTIVO", 
             font=("Segoe UI", 10, "bold"), 
             text_color="#ef4444"
         )
@@ -251,7 +257,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
         
         ctk.CTkLabel(
             act_header, 
-            text="RECENT ACTIVITY", 
+            text="ACTIVIDAD RECIENTE", 
             font=("Segoe UI", 11, "bold"), 
             text_color="#6b7280"
         ).pack(side="left")
@@ -276,7 +282,7 @@ class LiveTranslateFrame(ctk.CTkFrame):
         # Botón de Exportar
         self.export_btn = ctk.CTkButton(
             self.act_box, 
-            text="⬇ EXPORT LOG", 
+            text="⬇ EXPORTAR LOG", 
             fg_color="#0f1419", 
             hover_color="#1a2332",
             border_width=1,

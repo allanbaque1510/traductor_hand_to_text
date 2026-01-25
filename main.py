@@ -4,6 +4,7 @@ import time
 from PIL import Image
 from datetime import datetime
 from traductor import SignDetector
+from capture import DataCapture
 from components.live_translate import LiveTranslateFrame
 from components.train_ai import TrainAIFrame
 
@@ -13,7 +14,24 @@ class SignToTextApp(ctk.CTk):
     def __init__(self):
         super().__init__()
         self.overrideredirect(True)
-        
+
+        # Configurar para que aparezca en taskbar (Windows)
+        GWL_EXSTYLE = -20
+        WS_EX_APPWINDOW = 0x00040000
+        WS_EX_TOOLWINDOW = 0x00000080
+
+        try:
+            import ctypes
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+            style = style & ~WS_EX_TOOLWINDOW
+            style = style | WS_EX_APPWINDOW
+            ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style)
+            self.withdraw()
+            self.after(10, self.deiconify)
+        except:
+            pass
+                
         # Ventana
         window_width, window_height = 1200, 800
         x = (self.winfo_screenwidth() - window_width) // 2
@@ -26,10 +44,12 @@ class SignToTextApp(ctk.CTk):
         self.current_sentence = []
         self.detector_ready = False
         self.last_word = None
+        self.current_image = None
         
         # Lista para guardar referencias de botones del sidebar
         self.sidebar_buttons = []
 
+        # Inicializar detector de señas
         try:
             self.sign_detector = SignDetector(
                 model_path="modelo_lstm_1.h5",
@@ -38,7 +58,14 @@ class SignToTextApp(ctk.CTk):
             )
             self.detector_ready = True
         except Exception as e:
-            print(f"Error: {e}")
+            print(f"Error cargando detector: {e}")
+        
+        # Inicializar capturador de datos
+        try:
+            self.data_capture = DataCapture(hand_model_path="hand_landmarker.task")
+        except Exception as e:
+            print(f"Error cargando capturador: {e}")
+            self.data_capture = None
 
         # Grid principal
         self.grid_columnconfigure(0, weight=0)  # Sidebar
@@ -62,11 +89,18 @@ class SignToTextApp(ctk.CTk):
             frame.grid(row=0, column=0, sticky="nsew")
 
         self.show_frame("LiveTranslateFrame")
+        self.current_mode = "translate"  # "translate" o "train"
 
     def show_frame(self, page_name):
         frame = self.frames[page_name]
         frame.tkraise()
         self.current_active_frame = frame
+        
+        # Actualizar modo actual
+        if page_name == "LiveTranslateFrame":
+            self.current_mode = "translate"
+        elif page_name == "TrainAIFrame":
+            self.current_mode = "train"
 
     def create_header(self):
         # Barra de título personalizada
@@ -109,9 +143,15 @@ class SignToTextApp(ctk.CTk):
         subtitle.bind('<B1-Motion>', self.do_move)
         
         # Botones de control
+        img_close = ctk.CTkImage(
+            Image.open("icons/close.png"),
+            size=(18, 18)
+        )
+
         close_btn = ctk.CTkButton(
             self.header, 
-            text="✕", 
+            text="",
+            image=img_close, 
             width=35, 
             height=35,
             fg_color="transparent", 
@@ -122,9 +162,15 @@ class SignToTextApp(ctk.CTk):
         )
         close_btn.pack(side="right", padx=2)
         
+        img_maximizar = ctk.CTkImage(
+            Image.open("icons/maximizar.png"),
+            size=(15, 15)
+        )
+
         maximize_btn = ctk.CTkButton(
             self.header, 
-            text="□", 
+            text="",
+            image=img_maximizar, 
             width=35, 
             height=35,
             fg_color="transparent", 
@@ -136,9 +182,14 @@ class SignToTextApp(ctk.CTk):
         maximize_btn.pack(side="right", padx=2)
         
         # Botón de cámara
+        img_camera = ctk.CTkImage(
+            Image.open("icons/camera.png"),
+            size=(15, 15)
+        )
         self.cam_btn = ctk.CTkButton(
             self.header,
-            text="📹 Camera Inactive",
+            text="Camara Inactiva",
+            image=img_camera,
             fg_color="#374151",
             hover_color="#4b5563",
             text_color="white",
@@ -208,7 +259,7 @@ class SignToTextApp(ctk.CTk):
             text=""
         )
         icon_label.pack(expand=True)
-        icon_label.icon_path = icon  # Guardar ruta para regenerar
+        icon_label.icon_path = icon
 
         # Texto con color dinámico
         text_label = ctk.CTkLabel(
@@ -287,87 +338,162 @@ class SignToTextApp(ctk.CTk):
         self.menu_sidebar_button("icons/model_training.png", "TRAIN AI", "TrainAIFrame", active=False)
 
     def toggle_camera(self):
-        active_frame = self.frames["LiveTranslateFrame"]
         if not self.camera_active:
             self.camera_active = True
             self.cap = cv2.VideoCapture(0)
             self.cam_btn.configure(
-                text="📹 Camera Active", 
+                text="Camara Activa", 
                 fg_color="#10b981",
                 hover_color="#059669"
             )
-            active_frame.det_status.configure(text="● ACTIVE", text_color="#10b981")
-            active_frame.live_badge.configure(text="🔴 LIVE FEED", fg_color="#ef4444")
+            
+            # Actualizar UI según el modo
+            if self.current_mode == "translate":
+                active_frame = self.frames["LiveTranslateFrame"]
+                active_frame.det_status.configure(text="● ACTIVE", text_color="#10b981")
+                active_frame.live_badge.configure(text="🔴 REC", fg_color="#ef4444")
+            elif self.current_mode == "train":
+                active_frame = self.frames["TrainAIFrame"]
+                active_frame.camera_indicator.configure(
+                    text="● CAMARA ACTIVA", 
+                    text_color="#10b981"
+                )
+            
             self.update_video()
         else:
             self.camera_active = False
             if self.cap: 
                 self.cap.release()
             self.cam_btn.configure(
-                text="📹 Camera Inactive", 
+                text="Camara Inactiva", 
                 fg_color="#374151",
                 hover_color="#4b5563"
             )
-            active_frame.live_badge.configure(text="⚫ OFFLINE", fg_color="#374151")
-            active_frame.det_status.configure(text="● INACTIVE", text_color="#ef4444")
-            active_frame.video_label.configure(
-                image="", 
-                text="Camera Inactive\nClick 'Camera Inactive' to start"
-            )
-            active_frame.tracking_label.place_forget()
+            
+            # Actualizar UI según el modo
+            if self.current_mode == "translate":
+                active_frame = self.frames["LiveTranslateFrame"]
+                active_frame.live_badge.configure(text="⚫ OFFLINE", fg_color="#374151")
+                active_frame.det_status.configure(text="● INACTIVO", text_color="#ef4444")
+                active_frame.video_label.configure(
+                    image="", 
+                    text="Camara Inactiva\nClick en 'Camara Inactiva' para comenzar"
+                )
+                active_frame.tracking_label.place_forget()
+            elif self.current_mode == "train":
+                active_frame = self.frames["TrainAIFrame"]
+                active_frame.camera_indicator.configure(
+                    text="● CAMARA INACTIVA", 
+                    text_color="#6b7280"
+                )
+                active_frame.video_label.configure(
+                    image="",
+                    text="Camara Inactiva\nClick en 'Camara Inactiva' para comenzar"
+                )
+                active_frame.tracking_label.place_forget()
 
     def update_video(self):
         if self.camera_active and self.cap:
             ret, frame = self.cap.read()
             if ret:
                 frame = cv2.flip(frame, 1)
-                start_time = time.time()
-                frame_processed, pred, conf, hand = self.sign_detector.procesar_frame(frame)
-                lat = int((time.time() - start_time) * 1000)
                 
-                # Actualizar Frame Activo
-                active_frame = self.frames["LiveTranslateFrame"]
-                active_frame.conf_val_label.configure(text=f"{int(conf * 100)}%")
-                active_frame.conf_bar.set(conf)
+                # Modo traducción
+                if self.current_mode == "translate":
+                    self._update_translate_mode(frame)
                 
-                # Imagen
-                img = Image.fromarray(cv2.cvtColor(frame_processed, cv2.COLOR_BGR2RGB))
-                ctk_img = ctk.CTkImage(img, size=(640, 480))
-                active_frame.video_label.configure(image=ctk_img, text="")
+                # Modo entrenamiento
+                elif self.current_mode == "train":
+                    self._update_train_mode(frame)
+                
+            self.after(10, self.update_video)
+    
+    def _update_translate_mode(self, frame):
+        """Actualiza el video en modo traducción"""
+        start_time = time.time()
+        frame_processed, pred, conf, hand = self.sign_detector.procesar_frame(frame)
+        lat = int((time.time() - start_time) * 1000)
+        
+        active_frame = self.frames["LiveTranslateFrame"]
+        active_frame.conf_val_label.configure(text=f"{int(conf * 100)}%")
+        active_frame.conf_bar.set(conf)
+        
+        # Mostrar imagen
+        img = Image.fromarray(cv2.cvtColor(frame_processed, cv2.COLOR_BGR2RGB))
+        self.current_image = ctk.CTkImage(img, size=(640, 480))
+        active_frame.video_label.configure(image=self.current_image, text="")
 
-                # Tracking
-                if hand:
+        # Tracking
+        if hand:
+            active_frame.tracking_label.configure(
+                text="R. HAND: TRACKED", 
+                fg_color="#10b981", 
+                text_color="white"
+            )
+            active_frame.tracking_label.place(relx=0.5, rely=0.45, anchor="center")
+        else:
+            active_frame.tracking_label.place_forget()
+
+        # Predicción
+        if pred and pred != "":
+            active_frame.update_word_display(pred)
+            
+            if self.last_word != pred:
+                self.last_word = pred
+                self.current_sentence.append(pred)
+                active_frame.update_sentence_text(self.current_sentence)
+                active_frame.add_activity_message(
+                    datetime.now().strftime("%H:%M AM"),
+                    pred
+                )
+        else:
+            if not self.current_sentence:
+                active_frame.update_word_display("---")
+    
+    def _update_train_mode(self, frame):
+        """Actualiza el video en modo entrenamiento"""
+        active_frame = self.frames["TrainAIFrame"]
+        
+        # Si está capturando, procesar con el capturador
+        if self.data_capture and self.data_capture.is_capturing:
+            frame_processed, state, info = self.data_capture.process_frame(frame)
+            
+            # Actualizar progreso
+            progress = self.data_capture.get_progress()
+            active_frame.progress_bar.set(progress)
+            
+            # Actualizar estadísticas en tiempo real
+            if state == "capturing" and 'sample' in info and 'frame' in info:
+                active_frame.update_training_stats(
+                    info['sample'], 
+                    info['total_samples'],
+                    info['frame'], 
+                    info['total_frames']
+                )
+            
+            # Actualizar tracking si hay info
+            if state == "capturing" and 'hands_detected' in info:
+                if info['hands_detected'] > 0:
                     active_frame.tracking_label.configure(
-                        text="R. HAND: TRACKED", 
-                        fg_color="#10b981", 
+                        text=f"R. HAND: TRACKED ({info['hands_detected']} hands)",
+                        fg_color="#10b981",
                         text_color="white"
                     )
-                    active_frame.tracking_label.place(relx=0.5, rely=0.45, anchor="center")
+                    active_frame.tracking_label.place(relx=0.5, rely=0.5, anchor="center")
                 else:
                     active_frame.tracking_label.place_forget()
-
-                # Predicción
-                if pred and pred != "":
-                    active_frame.update_word_display(pred)
-                    
-                    # Agregar a la oración solo si es una palabra nueva
-                    if self.last_word != pred:
-                        self.last_word = pred
-                        self.current_sentence.append(pred)
-                        
-                        # Actualizar texto de la oración
-                        active_frame.update_sentence_text(self.current_sentence)
-                        
-                        # Agregar a actividad
-                        active_frame.add_activity_message(
-                            datetime.now().strftime("%H:%M AM"),
-                            pred
-                        )
-                else:
-                    if not self.current_sentence:
-                        active_frame.update_word_display("---")
-
-            self.after(10, self.update_video)
+            
+            # Si completó la captura
+            if state == "completed":
+                active_frame.stop_training()
+                print(f"✅ Captura completada: {info['total_samples']} muestras de '{info['target']}'")
+        else:
+            frame_processed = frame
+        
+        # Mostrar imagen
+        img = Image.fromarray(cv2.cvtColor(frame_processed, cv2.COLOR_BGR2RGB))
+        self.current_image = ctk.CTkImage(img, size=(640, 480))
+        active_frame.video_label.configure(image=self.current_image, text="")
 
     def clear_sentence(self):
         """Limpia la oración actual"""
@@ -399,6 +525,8 @@ class SignToTextApp(ctk.CTk):
     def close_window(self):
         if self.cap: 
             self.cap.release()
+        if self.data_capture:
+            self.data_capture.stop_capture()
         self.destroy()
 
 if __name__ == "__main__":

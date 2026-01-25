@@ -105,7 +105,7 @@ class SignDetector:
             if pred_clase < len(self.encoder.classes_):
                 self.prediccion_actual = self.encoder.inverse_transform([pred_clase])[0]
             else:
-                self.prediccion_actual = f"ID {pred_clase} (Sin etiqueta)"
+                self.prediccion_actual = ""
                 print(f"Advertencia: Índice {pred_clase} fuera de rango")
         else:
             self.prediccion_actual = ""

@@ -52,7 +52,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # TRAINING TYPE
         type_label = ctk.CTkLabel(
             controls,
-            text="TRAINING TYPE",
+            text="TIPO DE ENTRENAMIENTO",
             font=("Segoe UI", 10, "bold"),
             text_color="#6b7280"
         )
@@ -65,7 +65,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
         self.letter_btn = ctk.CTkButton(
             type_buttons,
-            text="Letter",
+            text="Letra",
             fg_color="#10b981",
             hover_color="#059669",
             text_color="white",
@@ -78,7 +78,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
         self.word_btn = ctk.CTkButton(
             type_buttons,
-            text="Word",
+            text="Palabra",
             fg_color="#374151",
             hover_color="#4b5563",
             text_color="#9ca3af",
@@ -92,7 +92,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # TARGET TEXT INPUT
         input_label = ctk.CTkLabel(
             controls,
-            text="TARGET TEXT INPUT",
+            text="TEXTO OBJETIVO",
             font=("Segoe UI", 10, "bold"),
             text_color="#6b7280"
         )
@@ -100,7 +100,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
         self.text_input = ctk.CTkEntry(
             controls,
-            placeholder_text="Hello",
+            placeholder_text="Ingrese una sola letra (a-z)...",
             fg_color="#1a2332",
             border_color="#2d3748",
             text_color="white",
@@ -117,12 +117,12 @@ class TrainAIFrame(ctk.CTkFrame):
         camera_container.grid_rowconfigure(0, weight=1)
         camera_container.grid_columnconfigure(0, weight=1)
         
-        # Indicador CAMERA ACTIVE
+        # Indicador CAMARA ACTIVA
         self.camera_indicator = ctk.CTkLabel(
             camera_container,
-            text="● CAMERA ACTIVE",
+            text="● CAMARA INACTIVA",
             font=("Segoe UI", 10, "bold"),
-            text_color="#10b981",
+            text_color="#6b7280",
             fg_color="transparent"
         )
         self.camera_indicator.place(relx=0.02, rely=0.02)
@@ -130,7 +130,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # Video Label
         self.video_label = ctk.CTkLabel(
             camera_container,
-            text="Camera Inactive\nClick 'Camera Inactive' to start",
+            text="Camara Inactiva\nClick en 'Camara Inactiva' para comenzar",
             font=("Segoe UI", 16),
             text_color="#6b7280",
             fg_color="#0a0f1a",
@@ -159,7 +159,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
         self.start_btn = ctk.CTkButton(
             button_container,
-            text="⏺  START TRAINING",
+            text="⏺  COMENZAR ENTRENAMIENTO",
             fg_color="#10b981",
             hover_color="#059669",
             text_color="white",
@@ -172,7 +172,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
         self.spacebar_hint = ctk.CTkLabel(
             button_container,
-            text="Press Spacebar to start/stop recording",
+            text="Captures 30 samples of 20 frames each",
             font=("Segoe UI", 10),
             text_color="#6b7280"
         )
@@ -196,7 +196,7 @@ class TrainAIFrame(ctk.CTkFrame):
         
     def create_stats_panel(self, parent):
         """Panel de estadísticas"""
-        stats_frame = ctk.CTkFrame(parent, fg_color="#151b26", corner_radius=12, height=120)
+        stats_frame = ctk.CTkFrame(parent, fg_color="#151b26", corner_radius=12, height=150)
         stats_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         stats_frame.grid_propagate(False)
         stats_frame.grid_columnconfigure((0, 1), weight=1)
@@ -204,7 +204,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # Título
         title = ctk.CTkLabel(
             stats_frame,
-            text="TRAINING PROGRESS",
+            text="PROGRESO DE ENTRENAMIENTO",
             font=("Segoe UI", 10, "bold"),
             text_color="#6b7280"
         )
@@ -221,39 +221,39 @@ class TrainAIFrame(ctk.CTkFrame):
         self.progress_bar.grid(row=1, column=0, columnspan=2, sticky="ew", padx=20, pady=(0, 15))
         self.progress_bar.set(0)
         
-        # ACCURACY
-        acc_label = ctk.CTkLabel(
+        # SAMPLES
+        samples_label = ctk.CTkLabel(
             stats_frame,
-            text="ACCURACY",
+            text="MUESTRAS",
             font=("Segoe UI", 9, "bold"),
             text_color="#6b7280"
         )
-        acc_label.grid(row=2, column=0, sticky="w", padx=20, pady=(0, 5))
+        samples_label.grid(row=2, column=0, sticky="w", padx=20, pady=(0, 5))
         
-        self.accuracy_value = ctk.CTkLabel(
+        self.samples_value = ctk.CTkLabel(
             stats_frame,
-            text="96.4%",
+            text="0/30",
             font=("Segoe UI", 18, "bold"),
             text_color="white"
         )
-        self.accuracy_value.grid(row=3, column=0, sticky="w", padx=20, pady=(0, 15))
+        self.samples_value.grid(row=3, column=0, sticky="w", padx=20, pady=(0, 15))
         
-        # LATENCY
-        lat_label = ctk.CTkLabel(
+        # FRAMES
+        frames_label = ctk.CTkLabel(
             stats_frame,
-            text="LATENCY",
+            text="FRAMES",
             font=("Segoe UI", 9, "bold"),
             text_color="#6b7280"
         )
-        lat_label.grid(row=2, column=1, sticky="w", padx=20, pady=(0, 5))
+        frames_label.grid(row=2, column=1, sticky="w", padx=20, pady=(0, 5))
         
-        self.latency_value = ctk.CTkLabel(
+        self.frames_value = ctk.CTkLabel(
             stats_frame,
-            text="12ms",
+            text="0/20",
             font=("Segoe UI", 18, "bold"),
             text_color="white"
         )
-        self.latency_value.grid(row=3, column=1, sticky="w", padx=20, pady=(0, 15))
+        self.frames_value.grid(row=3, column=1, sticky="w", padx=20, pady=(0, 15))
         
     def create_sessions_panel(self, parent):
         """Panel de sesiones recientes"""
@@ -270,14 +270,14 @@ class TrainAIFrame(ctk.CTkFrame):
         
         ctk.CTkLabel(
             header,
-            text="RECENT SESSIONS",
+            text="SESIONES RECIENTES",
             font=("Segoe UI", 10, "bold"),
             text_color="#6b7280"
         ).pack(side="left")
         
         view_all = ctk.CTkLabel(
             header,
-            text="VIEW ALL",
+            text="VER TODAS",
             font=("Segoe UI", 9, "bold"),
             text_color="#10b981",
             cursor="hand2"
@@ -285,22 +285,31 @@ class TrainAIFrame(ctk.CTkFrame):
         view_all.pack(side="right")
         
         # Scroll container
-        scroll_container = ctk.CTkScrollableFrame(
+        self.sessions_scroll = ctk.CTkScrollableFrame(
             sessions_frame,
             fg_color="transparent",
             scrollbar_button_color="#2d3748",
             scrollbar_button_hover_color="#4a5568"
         )
-        scroll_container.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
+        self.sessions_scroll.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
         
-        # Sesiones de ejemplo
-        self.add_session_item(scroll_container, "T", "Sign: \"Hello\"", "2 mins ago • 150 samples")
-        self.add_session_item(scroll_container, "A", "Sign: \"A\"", "1 hour ago • 300 samples")
-        self.add_session_item(scroll_container, "A", "Sign: \"B\"", "Yesterday • 500 samples")
+        # Mensaje inicial
+        self.no_sessions_label = ctk.CTkLabel(
+            self.sessions_scroll,
+            text="No hay sesiones recientes.\nInicia un entrenamiento\n para verlas aquí.",
+            font=("Segoe UI", 11),
+            text_color="#6b7280",
+            justify="center"
+        )
+        self.no_sessions_label.pack(expand=True, pady=50)
         
-    def add_session_item(self, parent, letter, title, subtitle):
+    def add_session_item(self, letter, title, subtitle):
         """Agregar item de sesión"""
-        item = ctk.CTkFrame(parent, fg_color="#1a2332", corner_radius=8, height=60)
+        # Ocultar mensaje de "no sessions"
+        if self.no_sessions_label.winfo_exists():
+            self.no_sessions_label.pack_forget()
+        
+        item = ctk.CTkFrame(self.sessions_scroll, fg_color="#1a2332", corner_radius=8, height=60)
         item.pack(fill="x", pady=(0, 8), padx=5)
         item.grid_propagate(False)
         
@@ -345,7 +354,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # Icono
         tip_icon = ctk.CTkLabel(
             tip_frame,
-            text="● TRAINING TIP",
+            text="● TIP DE ENTRENAMIENTO",
             font=("Segoe UI", 9, "bold"),
             text_color="#10b981"
         )
@@ -354,7 +363,7 @@ class TrainAIFrame(ctk.CTkFrame):
         # Texto
         tip_text = ctk.CTkLabel(
             tip_frame,
-            text="Vary your distance from the camera to\nimprove model robustness across\ndifferent environments.",
+            text="Varía la distancia desde la cámara \npara mejorar la robustez del modelo\n en diferentes entornos.",
             font=("Segoe UI", 11),
             text_color="#d1fae5",
             justify="left"
@@ -376,6 +385,7 @@ class TrainAIFrame(ctk.CTkFrame):
                 hover_color="#4b5563",
                 text_color="#9ca3af"
             )
+            self.text_input.configure(placeholder_text="Ingrese una sola letra (a-z)...")
         else:
             self.word_btn.configure(
                 fg_color="#10b981",
@@ -387,46 +397,98 @@ class TrainAIFrame(ctk.CTkFrame):
                 hover_color="#4b5563",
                 text_color="#9ca3af"
             )
+            self.text_input.configure(placeholder_text="Ingrese una palabra...")
             
     def toggle_training(self):
         """Iniciar/detener entrenamiento"""
         if not self.is_recording:
             # Validar que hay texto objetivo
-            target = self.text_input.get().strip()
+            target = self.text_input.get().strip().lower()
             if not target:
-                print("Por favor ingresa un texto objetivo")
+                print("❌ Por favor ingresa un texto objetivo")
                 return
-                
+            
+            # Validar según el modo
+            if self.training_mode == "Letter" and len(target) != 1:
+                print("❌ En modo Letter solo se permite una letra")
+                return
+            
+            # Verificar que la cámara esté activa
+            if not self.controller.camera_active:
+                print("❌ Primero activa la cámara")
+                return
+            
             self.target_text = target
             self.is_recording = True
             self.recorded_samples = 0
             
+            # Iniciar captura
+            if self.controller.data_capture:
+                self.controller.data_capture.start_capture(
+                    target=self.target_text,
+                    mode=self.training_mode,
+                    num_samples=30
+                )
+            
             # Cambiar UI
             self.start_btn.configure(
-                text="⏹  STOP TRAINING",
+                text="⏹  DETENER ENTRENAMIENTO",
                 fg_color="#ef4444",
                 hover_color="#dc2626"
             )
             
-            print(f"Iniciando entrenamiento: {self.training_mode} - '{self.target_text}'")
-            # Aquí llamarías a la función de entrenamiento real
+            print(f"🎬 Iniciando entrenamiento: {self.training_mode} - '{self.target_text}'")
             
         else:
-            self.is_recording = False
+            self.stop_training()
             
-            # Cambiar UI
-            self.start_btn.configure(
-                text="⏺  START TRAINING",
-                fg_color="#10b981",
-                hover_color="#059669"
-            )
-            
-            print(f"Detenido. Muestras grabadas: {self.recorded_samples}")
-            
-            # Agregar a sesiones
+    def stop_training(self):
+        """Detener entrenamiento"""
+        self.is_recording = False
+        
+        # Detener captura
+        if self.controller.data_capture:
+            self.controller.data_capture.stop_capture()
+        
+        # Cambiar UI
+        self.start_btn.configure(
+            text="⏺  COMENZAR ENTRENAMIENTO",
+            fg_color="#10b981",
+            hover_color="#059669"
+        )
+        
+        # Resetear progreso
+        self.progress_bar.set(0)
+        self.samples_value.configure(text="0/30")
+        self.frames_value.configure(text="0/20")
+        
+        # Agregar a sesiones si hay target
+        if self.target_text:
             self.add_new_session()
+        
+        print(f"⏹ Entrenamiento detenido")
             
     def add_new_session(self):
         """Agregar nueva sesión a la lista"""
-        # Aquí podrías agregar la sesión a la lista de recientes
-        pass
+        now = datetime.now()
+        time_str = now.strftime("Just now")
+        
+        # Determinar avatar (primera letra del target)
+        avatar_letter = self.target_text[0].upper()
+        
+        # Título
+        if self.training_mode == "Letter":
+            title = f'Letter: "{self.target_text.upper()}"'
+        else:
+            title = f'Word: "{self.target_text.capitalize()}"'
+        
+        # Subtítulo
+        subtitle = f"{time_str} • 30 samples"
+        
+        # Agregar al panel
+        self.add_session_item(avatar_letter, title, subtitle)
+    
+    def update_training_stats(self, sample, total_samples, frame, total_frames):
+        """Actualizar estadísticas de entrenamiento"""
+        self.samples_value.configure(text=f"{sample}/{total_samples}")
+        self.frames_value.configure(text=f"{frame}/{total_frames}")
