@@ -1,5 +1,15 @@
 venv/
 .venv/
-__pycache__/
 .__pycache__/
 env/
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# En caso de que tengas carpetas ocultas de pycache
+**/__pycache__/
+**/.pycache/

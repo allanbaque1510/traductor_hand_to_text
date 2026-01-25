@@ -3,10 +3,12 @@ import cv2
 import time
 from PIL import Image
 from datetime import datetime
+from components.modal_dialog import  show_error
 from traductor import SignDetector
 from capture import DataCapture
 from components.live_translate import LiveTranslateFrame
 from components.train_ai import TrainAIFrame
+import tkinter.messagebox as msg
 
 ctk.set_appearance_mode("dark")
 
@@ -50,21 +52,13 @@ class SignToTextApp(ctk.CTk):
         self.sidebar_buttons = []
 
         # Inicializar detector de señas
-        try:
-            self.sign_detector = SignDetector(
-                model_path="modelo_lstm_1.h5",
-                encoder_path="etiquetas_encoder.pkl",
-                hand_model_path="hand_landmarker.task"
-            )
-            self.detector_ready = True
-        except Exception as e:
-            print(f"Error cargando detector: {e}")
+        self.load_neural_core()
         
         # Inicializar capturador de datos
         try:
             self.data_capture = DataCapture(hand_model_path="hand_landmarker.task")
         except Exception as e:
-            print(f"Error cargando capturador: {e}")
+            show_error(self, f"Error cargando capturador: {e}")
             self.data_capture = None
 
         # Grid principal
@@ -91,6 +85,24 @@ class SignToTextApp(ctk.CTk):
         self.show_frame("LiveTranslateFrame")
         self.current_mode = "translate"  # "translate" o "train"
 
+    def load_neural_core(self):
+        """
+        Sincroniza los pesos de la red neuronal sin cerrar la sesión.
+        """
+        try:
+            print("[SYSTEM] Iniciando secuencia de recarga...")
+            # Re-inicializamos el objeto. Esto liberará la memoria vieja y cargará lo nuevo.
+            self.sign_detector = SignDetector(
+                model_path="modelo_lstm_trained.h5",
+                encoder_path="etiquetas_encoder_trained.pkl",
+                hand_model_path="hand_landmarker.task"
+            )
+            self.detector_ready = True
+            print("[SUCCESS] Core neuronal actualizado a v2.0")
+        except Exception as e:
+            self.detector_ready = False
+            show_error(self, f"FALLO EN LA SINCRONIZACIÓN: {e}")
+            
     def show_frame(self, page_name):
         frame = self.frames[page_name]
         frame.tkraise()
@@ -339,27 +351,42 @@ class SignToTextApp(ctk.CTk):
 
     def toggle_camera(self):
         if not self.camera_active:
-            self.camera_active = True
-            self.cap = cv2.VideoCapture(0)
-            self.cam_btn.configure(
-                text="Camara Activa", 
-                fg_color="#10b981",
-                hover_color="#059669"
-            )
-            
-            # Actualizar UI según el modo
-            if self.current_mode == "translate":
-                active_frame = self.frames["LiveTranslateFrame"]
-                active_frame.det_status.configure(text="● ACTIVE", text_color="#10b981")
-                active_frame.live_badge.configure(text="🔴 REC", fg_color="#ef4444")
-            elif self.current_mode == "train":
-                active_frame = self.frames["TrainAIFrame"]
-                active_frame.camera_indicator.configure(
-                    text="● CAMARA ACTIVA", 
-                    text_color="#10b981"
+            try:
+                self.cap = cv2.VideoCapture(0)
+                
+                if not self.cap.isOpened():
+                    raise RuntimeError("No se encontró ninguna cámara disponible")
+                
+                self.camera_active = True
+                self.cam_btn.configure(
+                    text="Camara Activa", 
+                    fg_color="#10b981",
+                    hover_color="#059669"
                 )
-            
-            self.update_video()
+                
+                # Actualizar UI según el modo
+                if self.current_mode == "translate":
+                    active_frame = self.frames["LiveTranslateFrame"]
+                    active_frame.det_status.configure(text="● ACTIVE", text_color="#10b981")
+                    active_frame.live_badge.configure(text="🔴 REC", fg_color="#ef4444")
+                elif self.current_mode == "train":
+                    active_frame = self.frames["TrainAIFrame"]
+                    active_frame.camera_indicator.configure(
+                        text="● CAMARA ACTIVA", 
+                        text_color="#10b981"
+                    )
+                
+                self.update_video()
+            except Exception as e:
+                if self.cap:
+                    self.cap.release()
+
+                self.camera_active = False
+
+                show_error(
+                    self,
+                    f"No se pudo activar la cámara\n\nDetalle: {str(e)}"
+                )
         else:
             self.camera_active = False
             if self.cap: 

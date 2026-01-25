@@ -2,7 +2,7 @@ se uso python 3.10.7
 
 py -3.10 -m venv venv
 * WINDOWS: .\venv\Scripts\activate
-* LINUX: source C:/ProyectoPython/venv/Scripts/activate
+* LINUX: source ./venv/Scripts/activate
 pip install --upgrade pip
 pip install -r requirements.txt
 

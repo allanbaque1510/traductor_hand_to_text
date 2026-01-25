@@ -16,8 +16,6 @@ for etiqueta in os.listdir(carpeta):
         if archivo.endswith(".npz"):
             datos = np.load(os.path.join(ruta_etiqueta, archivo))
             secuencia = datos["datos"]
-            # Detectar si es una secuencia válida (20 frames, 63 o 126 valores)
-            # # Validar que tenga 20 frames y que cada frame tenga la misma cantidad de coordenadas que las demás
             if secuencia.shape == (20, 63) or secuencia.shape == (20, 126):
                 X.append(secuencia)
                 y.append(etiqueta)
@@ -26,7 +24,7 @@ for etiqueta in os.listdir(carpeta):
 
 # Detectar forma dominante
 formas = [seq.shape for seq in X]
-forma_deseada = max(set(formas), key=formas.count)  # la forma más común (probablemente 20x63 o 20x126)
+forma_deseada = max(set(formas), key=formas.count)
 
 # Filtrar solo las secuencias válidas
 X_filtrado = []

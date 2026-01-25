@@ -2,6 +2,8 @@ import customtkinter as ctk
 from PIL import Image
 import cv2
 from datetime import datetime
+from components.modal_dialog import  show_error, show_info, show_warning
+
 
 class TrainAIFrame(ctk.CTkFrame):
     def __init__(self, parent, controller):
@@ -153,7 +155,7 @@ class TrainAIFrame(ctk.CTkFrame):
     def create_training_button(self, parent):
         """Botón grande de START TRAINING"""
         button_container = ctk.CTkFrame(parent, fg_color="transparent", height=80)
-        button_container.grid(row=2, column=0, sticky="ew")
+        button_container.grid(row=3, column=0, sticky="ew")
         button_container.grid_propagate(False)
         button_container.grid_columnconfigure(0, weight=1)
         
@@ -179,24 +181,58 @@ class TrainAIFrame(ctk.CTkFrame):
         self.spacebar_hint.grid(row=1, column=0)
         
     def create_right_panel(self):
-        """Panel derecho con estadísticas y sesiones recientes"""
         right_panel = ctk.CTkFrame(self, fg_color="transparent", width=280)
         right_panel.grid(row=0, column=1, sticky="nsew")
         right_panel.grid_propagate(False)
-        right_panel.grid_rowconfigure(1, weight=1)
+
+        right_panel.grid_rowconfigure(0, weight=1)
+        right_panel.grid_columnconfigure(0, weight=1)
+
+        container = ctk.CTkFrame(right_panel, fg_color="transparent")
+        container.grid(row=0, column=0, sticky="nsew")
+
+        container.grid_columnconfigure(0, weight=1)
+        container.grid_rowconfigure(1, weight=1) 
         
         # Estadísticas
-        self.create_stats_panel(right_panel)
+        self.create_stats_panel(container)
         
         # Sesiones recientes
-        self.create_sessions_panel(right_panel)
+        self.create_sessions_panel(container)
         
         # Training tip
-        self.create_tip_panel(right_panel)
+        self.create_tip_panel(container)
+
+        # Botón de entrenar modelo
+        self.create_train_model_button(container)
+
+
+    def create_train_model_button(self, parent):
+        """Botón para entrenar el modelo"""
+        train_model_btn = ctk.CTkButton(
+            parent,
+            text="🧠 ENTRENAR MODELO",
+            fg_color="#10b981",
+            hover_color="#059669",
+            text_color="white",
+            font=("Segoe UI", 13, "bold"),
+            height=55,
+            corner_radius=12,
+            command=self.start_model_training
+        )
+        train_model_btn.grid(row=3, column=0, sticky="ew", pady=(15, 0))
+
+    def start_model_training(self):
+        """Inicia el proceso de entrenamiento del modelo"""
+        from model_trainer import ModelTrainer
+        from components.training_dialog import TrainingDialog
+        
+        # Abrir diálogo de entrenamiento
+        TrainingDialog(self.controller, ModelTrainer() , self.controller)
         
     def create_stats_panel(self, parent):
         """Panel de estadísticas"""
-        stats_frame = ctk.CTkFrame(parent, fg_color="#151b26", corner_radius=12, height=150)
+        stats_frame = ctk.CTkFrame(parent, fg_color="#151b26", corner_radius=12, height=140)
         stats_frame.grid(row=0, column=0, sticky="ew", pady=(0, 15))
         stats_frame.grid_propagate(False)
         stats_frame.grid_columnconfigure((0, 1), weight=1)
@@ -274,15 +310,6 @@ class TrainAIFrame(ctk.CTkFrame):
             font=("Segoe UI", 10, "bold"),
             text_color="#6b7280"
         ).pack(side="left")
-        
-        view_all = ctk.CTkLabel(
-            header,
-            text="VER TODAS",
-            font=("Segoe UI", 9, "bold"),
-            text_color="#10b981",
-            cursor="hand2"
-        )
-        view_all.pack(side="right")
         
         # Scroll container
         self.sessions_scroll = ctk.CTkScrollableFrame(
@@ -405,17 +432,17 @@ class TrainAIFrame(ctk.CTkFrame):
             # Validar que hay texto objetivo
             target = self.text_input.get().strip().lower()
             if not target:
-                print("❌ Por favor ingresa un texto objetivo")
+                show_warning(self, "Por favor ingresa un texto objetivo")
                 return
             
             # Validar según el modo
             if self.training_mode == "Letter" and len(target) != 1:
-                print("❌ En modo Letter solo se permite una letra")
+                show_warning(self, "En modo Letra solo se permite una letra")
                 return
             
             # Verificar que la cámara esté activa
             if not self.controller.camera_active:
-                print("❌ Primero activa la cámara")
+                show_error(self, "Activa la cámara antes de comenzar el entrenamiento")
                 return
             
             self.target_text = target

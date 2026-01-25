@@ -28,7 +28,7 @@ class SignDetector:
         options = vision.HandLandmarkerOptions(
             base_options=base_options,
             running_mode=vision.RunningMode.VIDEO,
-            num_hands=1,
+            num_hands=2,
             min_hand_detection_confidence=0.5
         )
         self.detector = vision.HandLandmarker.create_from_options(options)
@@ -48,42 +48,44 @@ class SignDetector:
         
     def procesar_frame(self, frame):
         """
-        Procesa un frame de video y retorna la predicción
-        
-        Args:
-            frame: Frame BGR de OpenCV
-            
-        Returns:
-            tuple: (frame_procesado, prediccion, confianza, hand_detected)
+        Procesa el flujo de video para detectar hasta 2 manos (126 parámetros).
         """
-        # Convertir a RGB para MediaPipe
+        # 1. Preparación del Buffer de imagen
         img_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
-        
-        # Detectar manos
         timestamp_ms = int(time.time() * 1000)
+        
+        # 2. Ejecución del detector
         result = self.detector.detect_for_video(mp_image, timestamp_ms)
         
-        frame_landmarks = []
+        # Inicializamos el input neural (debe ser de 126: 2 manos * 21 puntos * 3 coordenadas)
+        neural_input = []
         self.hand_detected = False
         
-        # Procesar landmarks (63 dimensiones: 21 puntos * 3 coordenadas)
         if result.hand_landmarks:
             self.hand_detected = True
-            mano_principal = result.hand_landmarks[0]
-            for lm in mano_principal:
-                frame_landmarks.extend([lm.x, lm.y, lm.z])
+            manos_detectadas = result.hand_landmarks
             
-            # Dibujar landmarks en el frame (opcional)
+            # Iteramos por los 2 slots de manos requeridos por el modelo
+            for i in range(2):
+                if i < len(manos_detectadas):
+                    # Extraemos coordenadas de la mano presente
+                    for lm in manos_detectadas[i]:
+                        neural_input.extend([lm.x, lm.y, lm.z])
+                else:
+                    # Zero-padding: Si falta la segunda mano, rellenamos con 63 ceros
+                    neural_input.extend([0] * 63)
+            
+            # Feedback visual en tu escritorio hacker
             frame = self._dibujar_landmarks(frame, result)
         else:
-            # Si no hay mano, agregar ceros
-            frame_landmarks = [0] * 63
+            # Silencio total: 126 dimensiones en cero
+            neural_input = [0] * 126
         
-        # Agregar a la secuencia
-        self.secuencia.append(frame_landmarks)
+        # 3. Gestión de la secuencia (Memoria del sistema)
+        self.secuencia.append(neural_input)
         
-        # Hacer predicción cuando tengamos suficientes frames
+        # 4. Disparar inferencia cuando el buffer esté lleno
         if len(self.secuencia) == self.FRAMES_POR_SECUENCIA:
             self._predecir()
         
