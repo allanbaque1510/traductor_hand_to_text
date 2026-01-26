@@ -73,8 +73,7 @@ class ModelTrainer:
                     if secuencia.shape[0] == 20 and secuencia.shape[1] in [63, 126]:
                         self.X.append(secuencia)
                         self.y.append(etiqueta)
-                    else:
-                        print(f"⚠️  Forma inválida en {archivo}: {secuencia.shape}")
+                    
                 except Exception as e:
                     print(f"❌ Error cargando {archivo}: {e}")
             

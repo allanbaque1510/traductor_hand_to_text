@@ -1,23 +1,17 @@
 {
-    "total_sequences": 120,
+    "total_sequences": 30,
     "classes": [
-        "a",
-        "cacho",
-        "paz",
-        "posi"
+        "iluminati"
     ],
     "samples_per_class": {
-        "a": 30,
-        "cacho": 30,
-        "paz": 30,
-        "posi": 30
+        "iluminati": 30
     },
     "input_shape": [
         20,
         126
     ],
-    "training_time": 4.36295,
-    "final_accuracy": 93.75,
-    "final_val_accuracy": 0.0,
-    "total_epochs": 16
+    "training_time": 4.046918,
+    "final_accuracy": 100.0,
+    "final_val_accuracy": 100.0,
+    "total_epochs": 11
 }

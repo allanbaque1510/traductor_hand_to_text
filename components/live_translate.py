@@ -262,15 +262,6 @@ class LiveTranslateFrame(ctk.CTkFrame):
             text_color="#6b7280"
         ).pack(side="left")
         
-        # Icono de refrescar
-        refresh_icon = ctk.CTkLabel(
-            act_header,
-            text="↻",
-            font=("Segoe UI", 16),
-            text_color="#6b7280",
-            cursor="hand2"
-        )
-        refresh_icon.pack(side="right")
         
         self.messages_frame = ctk.CTkScrollableFrame(
             self.act_box, 
@@ -278,21 +269,6 @@ class LiveTranslateFrame(ctk.CTkFrame):
             height=250
         )
         self.messages_frame.pack(fill="both", expand=True, padx=15, pady=(0, 10))
-
-        # Botón de Exportar
-        self.export_btn = ctk.CTkButton(
-            self.act_box, 
-            text="⬇ EXPORTAR LOG", 
-            fg_color="#0f1419", 
-            hover_color="#1a2332",
-            border_width=1,
-            border_color="#374151",
-            height=40, 
-            font=("Segoe UI", 11, "bold"),
-            text_color="#9ca3af",
-            corner_radius=12
-        )
-        self.export_btn.pack(fill="x", padx=20, pady=15)
 
     def add_activity_message(self, time, message):
         """Agrega un mensaje a la actividad reciente"""

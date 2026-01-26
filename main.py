@@ -90,7 +90,6 @@ class SignToTextApp(ctk.CTk):
         Sincroniza los pesos de la red neuronal sin cerrar la sesión.
         """
         try:
-            print("[SYSTEM] Iniciando secuencia de recarga...")
             # Re-inicializamos el objeto. Esto liberará la memoria vieja y cargará lo nuevo.
             self.sign_detector = SignDetector(
                 model_path="modelo_lstm_trained.h5",
@@ -98,7 +97,6 @@ class SignToTextApp(ctk.CTk):
                 hand_model_path="hand_landmarker.task"
             )
             self.detector_ready = True
-            print("[SUCCESS] Core neuronal actualizado a v2.0")
         except Exception as e:
             self.detector_ready = False
             show_error(self, f"FALLO EN LA SINCRONIZACIÓN: {e}")
@@ -513,7 +511,6 @@ class SignToTextApp(ctk.CTk):
             # Si completó la captura
             if state == "completed":
                 active_frame.stop_training()
-                print(f"✅ Captura completada: {info['total_samples']} muestras de '{info['target']}'")
         else:
             frame_processed = frame
         
@@ -535,7 +532,6 @@ class SignToTextApp(ctk.CTk):
         sentence = " ".join(self.current_sentence)
         self.clipboard_clear()
         self.clipboard_append(sentence)
-        print(f"Copiado: {sentence}")
 
     def maximize_window(self):
         if self.state() == 'normal':

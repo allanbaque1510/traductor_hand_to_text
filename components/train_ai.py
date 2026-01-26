@@ -203,25 +203,43 @@ class TrainAIFrame(ctk.CTkFrame):
         # Training tip
         self.create_tip_panel(container)
 
-        # Botón de entrenar modelo
+        # ⭐ Botón de entrenar modelo (RESALTADO)
         self.create_train_model_button(container)
 
 
     def create_train_model_button(self, parent):
-        """Botón para entrenar el modelo"""
-        train_model_btn = ctk.CTkButton(
+        """Botón para entrenar el modelo - RESALTADO"""
+        
+        # Contenedor con borde brillante
+        button_container = ctk.CTkFrame(
             parent,
-            text="🧠 ENTRENAR MODELO",
+            fg_color="#0f3d33",  # Fondo verde oscuro
+            corner_radius=14,
+            border_width=2,
+            border_color="#10b981"  # Borde verde brillante
+        )
+        button_container.grid(row=3, column=0, sticky="ew", pady=(15, 10))
+        
+        img_train = ctk.CTkImage(
+            Image.open("icons/network_train.png"),
+            size=(24, 24),
+        )
+
+        # Botón principal
+        train_model_btn = ctk.CTkButton(
+            button_container,
+            text="ENTRENAR MODELO",
             fg_color="#10b981",
             hover_color="#059669",
+            image=img_train,
             text_color="white",
-            font=("Segoe UI", 13, "bold"),
+            font=("Segoe UI", 14, "bold"),  # Fuente más grande
             height=55,
-            corner_radius=12,
+            corner_radius=10,
             command=self.start_model_training
         )
-        train_model_btn.grid(row=3, column=0, sticky="ew", pady=(15, 0))
-
+        train_model_btn.pack(fill="x", padx=5, pady=5)
+        
     def start_model_training(self):
         """Inicia el proceso de entrenamiento del modelo"""
         from model_trainer import ModelTrainer
@@ -464,8 +482,6 @@ class TrainAIFrame(ctk.CTkFrame):
                 hover_color="#dc2626"
             )
             
-            print(f"🎬 Iniciando entrenamiento: {self.training_mode} - '{self.target_text}'")
-            
         else:
             self.stop_training()
             
@@ -493,8 +509,6 @@ class TrainAIFrame(ctk.CTkFrame):
         if self.target_text:
             self.add_new_session()
         
-        print(f"⏹ Entrenamiento detenido")
-            
     def add_new_session(self):
         """Agregar nueva sesión a la lista"""
         now = datetime.now()

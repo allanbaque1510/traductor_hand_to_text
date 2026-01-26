@@ -16,7 +16,7 @@ py -3.10 -m venv venv
 # WINDOWS:
 .\venv\Scripts\activate
 # LINUX/MAC:
-source ./venv/bin/activate
+source ./venv/Scripts/activate
 ```
 ### 2. Instalar dependencias
 ```bash

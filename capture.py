@@ -177,7 +177,6 @@ class DataCapture:
             etiqueta=self.target
         )
         
-        print(f"✓ Muestra {self.current_sample + 1} guardada: {nombre_archivo}")
     
     def stop_capture(self):
         """Detiene la captura"""

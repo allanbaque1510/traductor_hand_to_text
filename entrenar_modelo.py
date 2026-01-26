@@ -19,8 +19,7 @@ for etiqueta in os.listdir(carpeta):
             if secuencia.shape == (20, 63) or secuencia.shape == (20, 126):
                 X.append(secuencia)
                 y.append(etiqueta)
-            else:
-                print(f"❌ Secuencia inválida en {archivo} con forma {secuencia.shape}")
+        
 
 # Detectar forma dominante
 formas = [seq.shape for seq in X]
@@ -34,13 +33,10 @@ for i, seq in enumerate(X):
     if seq.shape == forma_deseada:
         X_filtrado.append(seq)
         y_filtrado.append(y[i])
-    else:
-        print(f"⚠️  Secuencia descartada: {y[i]} con shape {seq.shape}")
 
 # Convertir a arrays
 X = np.array(X_filtrado)
 y = np.array(y_filtrado)
-print(f"✅ Se cargaron {len(X)} secuencias con forma {X.shape[1:]}")
 
 
 # Codificar etiquetas
@@ -66,4 +62,3 @@ model.fit(X, y_categ, epochs=30, batch_size=8, validation_split=0.2)
 
 # Guardar modelo
 model.save("modelo_lstm.h5")
-print("✅ Modelo guardado como modelo_lstm.h5")

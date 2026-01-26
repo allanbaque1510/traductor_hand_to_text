@@ -108,7 +108,6 @@ class SignDetector:
                 self.prediccion_actual = self.encoder.inverse_transform([pred_clase])[0]
             else:
                 self.prediccion_actual = ""
-                print(f"Advertencia: Índice {pred_clase} fuera de rango")
         else:
             self.prediccion_actual = ""
             self.confianza_actual = 0.0
@@ -126,29 +125,29 @@ class SignDetector:
         """
         if result.hand_landmarks:
             h, w, _ = frame.shape
-            mano = result.hand_landmarks[0]
-            
-            # Dibujar puntos
-            for lm in mano:
-                cx, cy = int(lm.x * w), int(lm.y * h)
-                cv2.circle(frame, (cx, cy), 5, (0, 255, 255), -1)
-            
-            # Dibujar conexiones (opcional - puedes personalizarlo)
-            conexiones = [
-                (0, 1), (1, 2), (2, 3), (3, 4),  # Pulgar
-                (0, 5), (5, 6), (6, 7), (7, 8),  # Índice
-                (0, 9), (9, 10), (10, 11), (11, 12),  # Medio
-                (0, 13), (13, 14), (14, 15), (15, 16),  # Anular
-                (0, 17), (17, 18), (18, 19), (19, 20),  # Meñique
-                (5, 9), (9, 13), (13, 17)  # Palm
-            ]
-            
-            for conexion in conexiones:
-                pt1 = mano[conexion[0]]
-                pt2 = mano[conexion[1]]
-                x1, y1 = int(pt1.x * w), int(pt1.y * h)
-                x2, y2 = int(pt2.x * w), int(pt2.y * h)
-                cv2.line(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+
+            for mano in result.hand_landmarks:
+                # Dibujar puntos
+                for lm in mano:
+                    cx, cy = int(lm.x * w), int(lm.y * h)
+                    cv2.circle(frame, (cx, cy), 5, (0, 255, 255), -1)
+                
+                # Dibujar conexiones (opcional - puedes personalizarlo)
+                conexiones = [
+                    (0, 1), (1, 2), (2, 3), (3, 4),  # Pulgar
+                    (0, 5), (5, 6), (6, 7), (7, 8),  # Índice
+                    (0, 9), (9, 10), (10, 11), (11, 12),  # Medio
+                    (0, 13), (13, 14), (14, 15), (15, 16),  # Anular
+                    (0, 17), (17, 18), (18, 19), (19, 20),  # Meñique
+                    (5, 9), (9, 13), (13, 17)  # Palm
+                ]
+                
+                for conexion in conexiones:
+                    pt1 = mano[conexion[0]]
+                    pt2 = mano[conexion[1]]
+                    x1, y1 = int(pt1.x * w), int(pt1.y * h)
+                    x2, y2 = int(pt2.x * w), int(pt2.y * h)
+                    cv2.line(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
         
         return frame
     
