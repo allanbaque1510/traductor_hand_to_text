@@ -23,6 +23,13 @@ source ./venv/Scripts/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
+
+### 3. Ejecutar proyecto
+```bash
+python main.py
+```
+
+
 # FLUJO DE ENTRENAMIENTO : 
 ## FASE 1: RECOLECCIÓN DE DATOS ✅
 * Paso 1.1: Decide qué entrenar

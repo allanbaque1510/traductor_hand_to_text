@@ -1,17 +1,21 @@
 {
-    "total_sequences": 30,
+    "total_sequences": 90,
     "classes": [
-        "iluminati"
+        "espera",
+        "iluminati",
+        "paz"
     ],
     "samples_per_class": {
-        "iluminati": 30
+        "espera": 30,
+        "iluminati": 30,
+        "paz": 30
     },
     "input_shape": [
         20,
         126
     ],
-    "training_time": 4.046918,
+    "training_time": 24.49882,
     "final_accuracy": 100.0,
-    "final_val_accuracy": 100.0,
-    "total_epochs": 11
+    "final_val_accuracy": 0.0,
+    "total_epochs": 42
 }

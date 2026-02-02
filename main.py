@@ -105,7 +105,8 @@ class SignToTextApp(ctk.CTk):
         frame = self.frames[page_name]
         frame.tkraise()
         self.current_active_frame = frame
-        
+        if self.camera_active :
+            self.toggle_camera()
         # Actualizar modo actual
         if page_name == "LiveTranslateFrame":
             self.current_mode = "translate"
@@ -153,7 +154,7 @@ class SignToTextApp(ctk.CTk):
         subtitle.bind('<B1-Motion>', self.do_move)
         
         # Botones de control
-        img_close = ctk.CTkImage(
+        self.img_close = ctk.CTkImage(
             Image.open("icons/close.png"),
             size=(18, 18)
         )
@@ -161,7 +162,7 @@ class SignToTextApp(ctk.CTk):
         close_btn = ctk.CTkButton(
             self.header, 
             text="",
-            image=img_close, 
+            image=self.img_close, 
             width=35, 
             height=35,
             fg_color="transparent", 
@@ -172,7 +173,7 @@ class SignToTextApp(ctk.CTk):
         )
         close_btn.pack(side="right", padx=2)
         
-        img_maximizar = ctk.CTkImage(
+        self.img_maximizar = ctk.CTkImage(
             Image.open("icons/maximizar.png"),
             size=(15, 15)
         )
@@ -180,7 +181,7 @@ class SignToTextApp(ctk.CTk):
         maximize_btn = ctk.CTkButton(
             self.header, 
             text="",
-            image=img_maximizar, 
+            image=self.img_maximizar, 
             width=35, 
             height=35,
             fg_color="transparent", 
@@ -192,14 +193,14 @@ class SignToTextApp(ctk.CTk):
         maximize_btn.pack(side="right", padx=2)
         
         # Botón de cámara
-        img_camera = ctk.CTkImage(
+        self.img_camera = ctk.CTkImage(
             Image.open("icons/camera.png"),
             size=(15, 15)
         )
         self.cam_btn = ctk.CTkButton(
             self.header,
             text="Camara Inactiva",
-            image=img_camera,
+            image=self.img_camera,
             fg_color="#374151",
             hover_color="#4b5563",
             text_color="white",
