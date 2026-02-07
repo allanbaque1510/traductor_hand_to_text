@@ -3,11 +3,12 @@ import cv2
 import time
 from PIL import Image
 from datetime import datetime
-from components.modal_dialog import  show_error
+from components.modal_dialog import  show_error, show_info, show_warning
 from traductor import SignDetector
 from capture import DataCapture
 from components.live_translate import LiveTranslateFrame
 from components.train_ai import TrainAIFrame
+from components.sign_viewer import SignViewerFrame
 import tkinter.messagebox as msg
 
 ctk.set_appearance_mode("dark")
@@ -76,7 +77,7 @@ class SignToTextApp(ctk.CTk):
         self.container.grid_columnconfigure(0, weight=1)
 
         self.frames = {}
-        for F in (LiveTranslateFrame, TrainAIFrame):
+        for F in (LiveTranslateFrame, TrainAIFrame, SignViewerFrame):
             page_name = F.__name__
             frame = F(parent=self.container, controller=self)
             self.frames[page_name] = frame
@@ -112,6 +113,8 @@ class SignToTextApp(ctk.CTk):
             self.current_mode = "translate"
         elif page_name == "TrainAIFrame":
             self.current_mode = "train"
+        elif page_name == "SignViewerFrame":
+            self.current_mode = "viewer"
 
     def create_header(self):
         # Barra de título personalizada
@@ -347,8 +350,13 @@ class SignToTextApp(ctk.CTk):
         # Botones del sidebar
         self.menu_sidebar_button("icons/translate.png", "LIVE\nTRANSLATE", "LiveTranslateFrame", active=True)
         self.menu_sidebar_button("icons/model_training.png", "TRAIN AI", "TrainAIFrame", active=False)
+        self.menu_sidebar_button("icons/signs.png", "SIGN\nVIEWER", "SignViewerFrame", active=False) 
 
     def toggle_camera(self):
+        if self.current_mode == "viewer":
+            show_warning(self,"La cámara no está disponible en el modo 'Sign Viewer'. Por favor, cambia a 'Live Translate' o 'Train AI' para usar la cámara.")
+            return
+        print(self.current_mode)
         if not self.camera_active:
             try:
                 self.cap = cv2.VideoCapture(0)
